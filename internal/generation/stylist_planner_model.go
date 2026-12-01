@@ -16,6 +16,7 @@ import (
 )
 
 const (
+	stylistPlanningJobType      = "stylist_plan"
 	plannerIdleReleaseTimeout   = 75 * time.Second
 	plannerMemoryRefreshWait    = 6 * time.Second
 	plannerCaptionPollInterval  = 250 * time.Millisecond
@@ -30,6 +31,21 @@ type plannerIdleUnloader interface {
 type plannerCaptionUnloader interface {
 	UnloadModel(context.Context, string) error
 	IdleModelServerURL() string
+}
+
+func (s *Service) ForPlanningQueue(ctx context.Context, jobID int64) *Service {
+	c := *s
+	c.ctx = ctx
+	c.planningJobID = jobID
+	c.llm = llm.ForPlanningContext(ctx, s.llm)
+	return &c
+}
+
+func (s *Service) PlanningContext() context.Context {
+	if s.ctx != nil {
+		return s.ctx
+	}
+	return context.Background()
 }
 
 func (s *Service) StylistPlannerModel() (string, error) {
@@ -84,10 +100,21 @@ func (s *Service) releaseIdlePlannerModel() error {
 	if strings.TrimRight(serverURL, "/") != unloader.IdleModelServerURL() {
 		return errors.New("адрес SD не совпадает с сервером проверки обучения")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), plannerIdleReleaseTimeout)
+	ctx, cancel := context.WithTimeout(s.PlanningContext(), plannerIdleReleaseTimeout)
 	defer cancel()
 	var active int
-	if err := s.db.DB().QueryRowContext(ctx, "SELECT COUNT(*) FROM job_queue WHERE status IN ('pending', 'running')").Scan(&active); err != nil {
+	if s.planningJobID != 0 {
+		var kind, status string
+		if err := s.db.DB().QueryRowContext(ctx, "SELECT type, status FROM job_queue WHERE id = ?", s.planningJobID).Scan(&kind, &status); err != nil {
+			return fmt.Errorf("проверка задания планировщика: %w", err)
+		}
+		if kind != stylistPlanningJobType || status != "running" {
+			return errors.New("планировщик не владеет очередью")
+		}
+		if err := s.db.DB().QueryRowContext(ctx, "SELECT COUNT(*) FROM job_queue WHERE status = 'running' AND id <> ?", s.planningJobID).Scan(&active); err != nil {
+			return err
+		}
+	} else if err := s.db.DB().QueryRowContext(ctx, "SELECT COUNT(*) FROM job_queue WHERE status IN ('pending', 'running')").Scan(&active); err != nil {
 		return fmt.Errorf("проверка очереди приложения: %w", err)
 	}
 	if active != 0 {

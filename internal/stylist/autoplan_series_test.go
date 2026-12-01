@@ -131,7 +131,7 @@ func TestSuggestSeriesRecoveryReplacesGarmentCroppingDirection(t *testing.T) {
 	require.Len(t, chat.calls, 2)
 	require.Len(t, got.Series, 2)
 	assert.Equal(t, newSeries["direction"], got.Series[0].Direction)
-	assert.Equal(t, newSeries["background"], got.Series[0].Background)
+	assert.Equal(t, first["background"], got.Series[0].Background, "a valid original field must survive an unsolicited replacement")
 	assert.Equal(t, replacement["background"], got.Series[1].Background)
 	assert.Equal(t, "Courtyard turn", got.Series[1].Shots[0].Pose)
 	assert.NotEmpty(t, got.Warnings)

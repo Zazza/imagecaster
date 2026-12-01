@@ -12,6 +12,7 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
   canRegenerate: { type: Boolean, default: true },
   locked: { type: Boolean, default: false },
+  editLocked: { type: Boolean, default: false },
   places: { type: Array, default: () => [] },
   epoch: { type: Number, default: 0 },
 })
@@ -92,7 +93,7 @@ function setShot(j, value) {
         <label class="form-label">{{ t('stylist.tab_' + f) }}<span v-if="f === 'background' && series.place" class="text-dim"> · {{ t('stylist.place_' + series.place) }}</span><span v-if="series.ru_ai?.includes(f) && showsRu(series[f + '_ru']) && !(f === 'outfit' && outfitLocked)" class="text-dim series-ai" :data-testid="'series-ai-' + f"> · {{ t('stylist.ru_ai') }}</span></label>
         <div v-if="f === 'outfit' && outfitLocked" class="form-hint">{{ t('stylist.outfit_from_photo') }}</div>
         <div v-else class="series-field">
-          <input class="form-input" type="text" :value="fieldValue(f)" :data-lang="showsRu(series[f + '_ru']) ? 'ru' : 'en'" :placeholder="t('stylist.field_empty')" :data-testid="'series-' + f" @change="setField(f, $event.target.value)" />
+          <input class="form-input" type="text" :disabled="editLocked" :value="fieldValue(f)" :data-lang="showsRu(series[f + '_ru']) ? 'ru' : 'en'" :placeholder="t('stylist.field_empty')" :data-testid="'series-' + f" @change="setField(f, $event.target.value)" />
           <button class="btn btn-secondary btn-xs" :disabled="!series[f]" :title="t('stylist.save_preset')" :aria-label="t('stylist.save_preset')" :data-testid="'save-preset-' + f" @click="saveField(f)"><BookmarkPlus :size="14" /> {{ t('stylist.save_mine') }}</button>
         </div>
         <SavePresetForm v-if="saving?.key === f && savingPreset" :key="'form-' + f" :preset="savingPreset" :places="places" @save="onSave" @cancel="saving = null" />
@@ -101,24 +102,31 @@ function setShot(j, value) {
     <div class="form-label">{{ t('stylist.shots', { n: series.shots.length }) }}</div>
     <div v-for="(sh, j) in series.shots" :key="j" class="series-shot" data-testid="series-shot">
       <span class="series-shot-name">{{ sh.pose || t('stylist.shot_no_pose') }}<span v-if="sh.landscape" class="badge badge-muted">{{ t('stylist.landscape') }}</span></span>
-      <input class="form-input" type="text" :value="showsRu(sh.prompt_ru) ? sh.prompt_ru : sh.prompt" :data-lang="showsRu(sh.prompt_ru) ? 'ru' : 'en'" data-testid="shot-prompt" @change="setShot(j, $event.target.value)" />
+      <input class="form-input" type="text" :disabled="editLocked" :value="showsRu(sh.prompt_ru) ? sh.prompt_ru : sh.prompt" :data-lang="showsRu(sh.prompt_ru) ? 'ru' : 'en'" data-testid="shot-prompt" @change="setShot(j, $event.target.value)" />
       <button class="btn btn-secondary btn-xs" :disabled="!sh.prompt" :title="t('stylist.save_preset')" :aria-label="t('stylist.save_preset')" data-testid="shot-save" @click="saveShot(j)"><BookmarkPlus :size="14" /> {{ t('stylist.save_mine') }}</button>
       <button class="btn btn-danger-quiet btn-xs" :disabled="locked" :title="t('stylist.delete_shot')" data-testid="shot-delete" @click="emit('delete-shot', index, j)">×</button>
-      <input class="form-input series-shot-wear" type="text" maxlength="300" :value="shotWearText(sh, showPrompt)" :placeholder="t('stylist.shot_wear_placeholder')" :title="t('stylist.shot_wear_hint')" data-testid="shot-wear" @change="setWear(j, $event.target.value)" />
+      <input :disabled="editLocked" class="form-input series-shot-wear" type="text" maxlength="300" :value="shotWearText(sh, showPrompt)" :placeholder="t('stylist.shot_wear_placeholder')" :title="t('stylist.shot_wear_hint')" data-testid="shot-wear" @change="setWear(j, $event.target.value)" />
       <SavePresetForm v-if="saving?.key === 'shot-' + j && savingPreset" :preset="savingPreset" :places="places" @save="onSave" @cancel="saving = null" />
     </div>
   </div>
 </template>
 
 <style scoped>
-.series-card { display: flex; flex-direction: column; gap: 6px; }
+.series-card { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .series-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .series-actions { display: flex; gap: 6px; }
 .series-fields { display: grid; grid-template-columns: 160px 1fr; gap: 6px 10px; align-items: center; }
 .series-shot { display: grid; grid-template-columns: 200px 1fr auto auto; gap: 8px; align-items: center; }
 .series-shot-wear { grid-column: 2 / 3; font-size: var(--fs-sm); }
 .series-field { display: flex; gap: 6px; align-items: center; }
-.series-field .form-input { flex: 1 1 auto; }
+.series-field .form-input { flex: 1 1 auto; min-width: 0; }
 .series-ai { font-size: var(--fs-xs); }
 .series-shot-name { font-size: var(--fs-sm); display: inline-flex; gap: 6px; align-items: center; }
+@container (max-width: 560px) {
+  .series-fields { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .series-shot { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .series-shot-name, .series-shot-wear { grid-column: 1 / -1; }
+  .series-shot .form-input { min-width: 0; }
+  .series-head { flex-wrap: wrap; }
+}
 </style>

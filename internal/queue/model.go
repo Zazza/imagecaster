@@ -11,6 +11,7 @@ const (
 	JobLook              JobType = "look"
 	JobEdit              JobType = "edit"
 	JobStylistFrame      JobType = "stylist_frame"
+	JobStylistPlan       JobType = "stylist_plan"
 	JobRetouch           JobType = "retouch"
 	JobPostSave          JobType = "post_save"
 	JobUpscale4K         JobType = "upscale_4k"
@@ -48,6 +49,7 @@ type Job struct {
 }
 
 type JobResult struct {
+	Planning                json.RawMessage `json:"planning,omitempty"`
 	ImageBase64             string          `json:"image_base64,omitempty"`
 	FilePath                string          `json:"file_path,omitempty"`
 	SessionItemID           int64           `json:"session_item_id,omitempty"`

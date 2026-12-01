@@ -60,6 +60,7 @@ func selectPhotoIntent(chat Ideas, model string, input suggestPromptInput) (stri
 	}
 	instructions := system
 	for attempt := 0; attempt < suggestSelectionAttempts; attempt++ {
+		ReportPlanningProgress(chat, PlanningProgress{Stage: "selecting"})
 		reply, err := chat.Chat(model, instructions, string(raw), suggestTemperature, photoIntentTokens)
 		if err != nil {
 			return "", fmt.Errorf("не удалось определить фотографическую задачу: %w", err)

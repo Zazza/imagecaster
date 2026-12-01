@@ -11,3 +11,10 @@ beforeEach(async () => {
   resetQueueState()
   resetPresetsState()
 })
+
+beforeEach(async () => {
+  const [{ configurePlanningAdapter }, { api }] = await Promise.all([
+    import('./mocks/wails-app'), import('../api.js'),
+  ])
+  configurePlanningAdapter(api)
+})

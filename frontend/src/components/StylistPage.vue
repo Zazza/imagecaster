@@ -21,6 +21,9 @@ import FloatingGenerationPanel from './FloatingGenerationPanel.vue'
 import AspectTab from './stylist/AspectTab.vue'
 import PlanLibrary from './stylist/PlanLibrary.vue'
 import SeriesCard from './stylist/SeriesCard.vue'
+import CollectionPlans from './stylist/CollectionPlans.vue'
+import PlanningProgress from './stylist/PlanningProgress.vue'
+import { useStylistCollection, COLLECTION_COUNT_MAX, COLLECTION_POLL_MS } from '../composables/useStylistCollection.js'
 import DetailRestorePanel from './stylist/DetailRestorePanel.vue'
 import PresetOverridesPanel from './PresetOverridesPanel.vue'
 import { modelBaseFor } from '../fastMode.js'
@@ -29,15 +32,40 @@ import { parseLoras } from '../loraOverride.js'
 
 const {
   form, series, warnings, usedLLM, planning, regenerating, shooting, translating, error, jobIds, frames, view,
-  appliedSelectionCurrent, invalidateSelection,
+  planningStatus, planningProgress, planningJobId, cancelPlanning, refreshPlanning, restorePlanning, appliedSelectionCurrent, invalidateSelection,
   frameCount, frameCountMismatch, outfitLocked, makePlan, regenerate, deleteSeries, deleteShot, updateSeries, shoot, refreshFrames, savePreset, planEpoch,
 } = useStylistPlan()
+const collectionState = useStylistCollection()
+const { enabled: collectionEnabled, count: collectionCount, collection, selectedId: collectionSelectedId, busy: collectionBusy, preparing: collectionPreparing, readonly: collectionReadonly, launchable: collectionLaunchable } = collectionState
+const collectionActive = computed(() => collectionEnabled.value && !!collection.value && !sourceMode.value)
+const collectionLaunched = computed(() => collectionActive.value && collection.value.status === 'launched')
+const archivedCollectionFrame = frame => collectionLaunched.value && ['gone', 'deleted'].includes(frame?.status)
+async function onPlan() {
+  if (collectionEnabled.value && form.planningMode !== 'manual') return collectionState.start(swapAvailable.value && form.faceSwap, person.value?.name)
+  return makePlan()
+}
+function onCollectionEnabled(event) {
+  const value = event.target.checked
+  event.target.checked = collectionEnabled.value
+  collectionState.setEnabled(value)
+}
+async function onCollectionLaunch() {
+  pickedJobId.value = 0
+  upscaled.value = null
+  await collectionState.launch()
+}
+async function onCollectionSelect(id) {
+  if (await collectionState.select(id)) {
+    pickedJobId.value = 0
+    upscaled.value = null
+  }
+}
 const { sdProgress, preview } = useGenerationProgress({ acceptJob: id => frames.value.some(frame => frame.jobId === id) })
 const emit = defineEmits(['navigate'])
 const sourceMode = ref(false)
 const sourcePhoto = ref('')
 const sourceBusy = ref(false)
-const modeLocked = computed(() => sourceSubmitting.value || sourceBusy.value || shooting.value || planning.value || frames.value.some(f => ['pending', 'running'].includes(f.status)))
+const modeLocked = computed(() => sourceSubmitting.value || sourceBusy.value || shooting.value || planning.value || collectionBusy.value || collectionPreparing.value || frames.value.some(f => ['pending', 'running'].includes(f.status)))
 function sourceQueued(result) {
   pickedJobId.value = 0
   upscaled.value = null
@@ -127,7 +155,7 @@ const targetPreset = computed(() => (form.target.startsWith('preset:') ? presets
 const targetPresetLoras = computed(() => (targetPreset.value ? parseLoras(targetPreset.value.loras) : []))
 const overridesPanel = ref(null)
 watch(() => form.target, (now, before) => {
-  if (now === before) return
+  if (now === before || collectionActive.value) return
   form.overrides = null
   overridesPanel.value?.reset()
 })
@@ -153,7 +181,7 @@ const faceSwapNote = computed(() => {
   return faceSwapStatus.value === 'not_installed' ? t('stylist.face_swap_no_server') : t('stylist.face_swap_unknown')
 })
 const appearanceHint = computed(() => person.value?.gender === 'man' ? 'a man' : person.value?.gender === 'person' ? 'a person' : 'a woman')
-const canPlan = computed(() => !sourceSubmitting.value && !!person.value && !!base.value && !planning.value && !shooting.value)
+const canPlan = computed(() => !sourceSubmitting.value && !!person.value && !!base.value && !planning.value && regenerating.value < 0 && !shooting.value && !collectionBusy.value && !collectionPreparing.value && !(collectionEnabled.value && collection.value))
 const planBlocked = computed(() => {
   if (baseLoading.value) return t('stylist.base_loading')
   if (!base.value) return t('stylist.base_failed')
@@ -530,17 +558,20 @@ watch(bigItemId, async (id) => {
 watch([form, series], () => savePlanSoon(), { deep: true })
 
 let offQueue = []
+let collectionTimer
 onMounted(async () => {
   document.addEventListener('paste', onGarmentPaste)
   offQueue = [
-    ...QUEUE_EVENTS.map(ev => EventsOn(ev, refreshFrames)),
+    ...QUEUE_EVENTS.map(ev => EventsOn(ev, () => { refreshFrames(); refreshPlanning() })),
     EventsOn('session:removed', (d) => { if (!d?.moved_to) refreshFrames() }),
     EventsOn('session:deleted', refreshFrames),
     EventsOn('session:cleared', refreshFrames),
   ]
   await restorePlan()
+  await collectionState.restore()
+  collectionTimer = setInterval(collectionState.poll, COLLECTION_POLL_MS)
   if (jobIds.value.length) refreshFrames()
-  else restoreLastShoot()
+  else if (!collectionActive.value) restoreLastShoot()
   try {
     base.value = await api.stylistPresets()
   } catch (e) {
@@ -566,6 +597,7 @@ onMounted(async () => {
   }
   await presetsLoaded
   listsReady.value = true
+  await restorePlanning()
   try {
     faceSwapStatus.value = (await api.faceSwapStatus()) || ''
   } catch (e) {
@@ -574,6 +606,8 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  clearInterval(collectionTimer)
+  collectionState.dispose()
   document.removeEventListener('paste', onGarmentPaste)
   offQueue.forEach(off => off?.())
   offQueue = []
@@ -590,23 +624,24 @@ onUnmounted(() => {
         <div class="stylist-switch">
           <button class="btn btn-sm" :class="view === 'plan' ? 'btn-primary' : 'btn-secondary'" :aria-pressed="view === 'plan'" data-testid="stylist-view-plan" @click="setView('plan')">{{ t('stylist.view_plan') }}<span v-if="series.length && !sourceMode" class="stylist-count">{{ frameCount }}</span></button>
           <button class="btn btn-sm" :class="view === 'frames' ? 'btn-primary' : 'btn-secondary'" :aria-pressed="view === 'frames'" data-testid="stylist-view-frames" @click="setView('frames')">{{ t('stylist.view_frames') }}<span v-if="frames.length" class="stylist-count">{{ frames.length }}</span></button>
-          <PlanLibrary v-if="view === 'plan' && !sourceMode" :themes="base?.themes || []" :selected-themes="form.themes" :can-save="series.length > 0" :locked="shooting || planning || regenerating >= 0" />
+          <PlanLibrary v-if="view === 'plan' && !sourceMode && !collectionActive" :themes="base?.themes || []" :selected-themes="form.themes" :can-save="series.length > 0" :locked="shooting || planning || regenerating >= 0" />
         </div>
 
+        <CollectionPlans v-if="collectionActive" :collection="collection" :selected-id="collectionSelectedId" :busy="collectionBusy" :readonly="collectionReadonly" :launchable="collectionLaunchable" @select="onCollectionSelect" @pause="collectionState.pause" @resume="collectionState.resume" @remove="collectionState.remove" @regenerate="collectionState.regenerate" @launch="onCollectionLaunch" @new="collectionState.newCollection" @history="emit('navigate', { page: 'gallery' })" />
         <div v-if="view === 'plan' && sourceMode" class="generate-image-area" :class="{ empty: !sourcePhoto }">
           <img v-if="sourcePhoto" :src="b64Url(sourcePhoto)" :alt="t('source.photo')" class="stylist-big" />
           <p v-else class="form-hint">{{ t('source.upload_hint') }}</p>
         </div>
-        <template v-else-if="view === 'plan'">
+        <div v-else-if="view === 'plan'" class="stylist-plan-content">
           <StatusMessage v-for="(w, i) in warnings" :key="i" kind="warning" data-testid="stylist-warning" @close="dropWarning(i)">{{ w }}</StatusMessage>
           <StatusMessage v-if="presetNotice" kind="success" :timeout="8000" data-testid="stylist-preset-notice" @close="presetNotice = ''">{{ presetNotice }}</StatusMessage>
           <div v-if="form.shootConcept && series.length" class="card" data-testid="stylist-applied-concept"><div class="card-body"><strong>{{ conceptText('concept') }}</strong><p>{{ conceptText('light') }} · {{ conceptText('focus') }}</p><p>{{ form.shootConcept.target_name || form.shootConcept.target }}<span v-if="form.shootConcept.target_model"> · {{ form.shootConcept.target_model }}</span></p><p v-if="conceptText('target_reason')">{{ conceptText('target_reason') }}</p><div class="form-hint">{{ t('stylist.auto_regenerate_hint') }}</div></div></div>
           <div v-if="series.length && usedLLM" class="form-hint">{{ t('stylist.used_llm') }}</div>
           <SeriesCard
-            v-for="(s, i) in series" :key="i" :series="s" :index="i" :outfit-locked="outfitLocked" :busy="regenerating === i" :locked="shooting" :can-regenerate="!s.direction" :places="places" :epoch="planEpoch"
+            v-for="(s, i) in series" :key="i" :series="s" :index="i" :outfit-locked="outfitLocked" :busy="regenerating === i" :locked="shooting || (collectionActive && collectionReadonly)" :edit-locked="collectionActive && collectionReadonly" :can-regenerate="!s.direction && !collectionActive" :places="places" :epoch="planEpoch"
             @update="updateSeries(i, $event)" @regenerate="regenerate" @delete="deleteSeries" @delete-shot="deleteShot" @save-preset="onSavePreset"
           />
-          <div v-if="series.length" class="stylist-shoot-bar">
+          <div v-if="series.length && !collectionActive" class="stylist-shoot-bar">
             <button class="btn btn-primary btn-generate" :disabled="!canShoot" data-testid="stylist-shoot" @click="onShoot">{{ translating ? t('stylist.translating') : shooting ? t('stylist.shooting') : t('stylist.shoot', { n: frameCount }) }}</button>
             <div v-if="!appliedSelectionCurrent" class="form-hint stylist-blocked" data-testid="stylist-auto-apply-required">{{ t('stylist.auto_apply_required') }}</div>
             <div v-if="frameCountMismatch" class="form-hint stylist-blocked" data-testid="stylist-frame-count-mismatch">{{ t('stylist.frame_count_mismatch', { got: frameCount, want: clampFrames(form.frames) }) }}</div>
@@ -620,7 +655,7 @@ onUnmounted(() => {
               <div class="generate-placeholder-hint">{{ t('stylist.empty_plan_hint') }}</div>
             </div>
           </div>
-        </template>
+        </div>
 
         <template v-else>
           <div class="generate-image-area" style="position: relative" :class="{ empty: !bigImage && !liveImage, loading: !!runningFrame }">
@@ -628,13 +663,13 @@ onUnmounted(() => {
             <img v-else-if="bigImage && bigItemId" :src="b64Url(bigImage)" alt="" class="img-fade-in stylist-big" data-testid="stylist-big" @click="openBig" />
             <div v-else-if="selectedFrame && selectedFrame.status !== 'completed'" class="generate-placeholder" data-testid="stylist-frame-failed">
               <div class="generate-placeholder-icon"><TriangleAlert :size="56" :stroke-width="1.25" /></div>
-              <div class="generate-placeholder-title">{{ t('stylist.frame_not_made') }}</div>
-              <div class="generate-placeholder-hint">{{ selectedFrame.error || t('stylist.frame_' + selectedFrame.status) }}</div>
+              <div class="generate-placeholder-title">{{ t(archivedCollectionFrame(selectedFrame) ? 'collection.in_history' : 'stylist.frame_not_made') }}</div>
+              <div class="generate-placeholder-hint">{{ archivedCollectionFrame(selectedFrame) ? t('collection.history_hint') : selectedFrame.error || t('stylist.frame_' + selectedFrame.status) }}</div>
             </div>
             <div v-else class="generate-placeholder" data-testid="stylist-frames-empty">
               <div class="generate-placeholder-icon"><Shirt :size="56" :stroke-width="1.25" /></div>
-              <div class="generate-placeholder-title">{{ frames.length ? t('stylist.empty_frames_wait') : t('stylist.empty_frames_title') }}</div>
-              <div class="generate-placeholder-hint">{{ frames.length ? t('stylist.results_hint') : t('stylist.empty_frames_hint') }}</div>
+              <div class="generate-placeholder-title">{{ collectionLaunched ? t('collection.in_history') : frames.length ? t('stylist.empty_frames_wait') : t('stylist.empty_frames_title') }}</div>
+              <div class="generate-placeholder-hint">{{ collectionLaunched ? t('collection.history_hint') : frames.length ? t('stylist.results_hint') : t('stylist.empty_frames_hint') }}</div>
             </div>
             <FloatingGenerationPanel
               :active="!!runningFrame" data-testid="stylist-progress"
@@ -645,16 +680,16 @@ onUnmounted(() => {
             <ResolutionUpscaleOverlay v-if="!liveImage" :image="bigImage" :item-id="bigItemId" @completed="onResolutionUpscaled" />
           </div>
           <div v-if="selectedFrame && !liveImage" class="action-row gen-result-actions stylist-actions" data-testid="stylist-actions">
-            <button class="btn btn-sm btn-secondary" :disabled="reshooting || sourceSubmitting" data-testid="stylist-reshoot" @click="onReshoot"><RotateCcw :size="14" /> {{ t('stylist.reshoot') }}</button>
+            <button v-if="!collectionActive" class="btn btn-sm btn-secondary" :disabled="reshooting || sourceSubmitting" data-testid="stylist-reshoot" @click="onReshoot"><RotateCcw :size="14" /> {{ t('stylist.reshoot') }}</button>
             <button v-if="bigItemId" class="btn btn-sm btn-secondary" :disabled="upscaling" data-testid="stylist-upscale" @click="onUpscale">
               <span v-if="upscaling" class="spinner gen-action-spinner"></span>
               <Maximize2 v-else :size="14" />
               {{ t('generate.btn_upscale_x2') }}
             </button>
-            <button v-if="canEdit" class="btn btn-sm btn-secondary" :aria-expanded="editOpen" aria-controls="stylist-edit-panel" data-testid="stylist-edit-toggle" @click="toggleEdit"><Pencil :size="14" /> {{ t('stylist.edit_frame') }}</button>
+            <button v-if="canEdit && !collectionActive" class="btn btn-sm btn-secondary" :aria-expanded="editOpen" aria-controls="stylist-edit-panel" data-testid="stylist-edit-toggle" @click="toggleEdit"><Pencil :size="14" /> {{ t('stylist.edit_frame') }}</button>
             <button v-if="bigItemId" class="btn btn-sm btn-primary" data-testid="stylist-to-post" @click="toPostProcess"><SlidersHorizontal :size="14" /> {{ t('post.btn_send') }}</button>
           </div>
-          <div v-if="editOpen && canEdit" id="stylist-edit-panel" class="card stylist-edit-panel" data-testid="stylist-edit-panel">
+          <div v-if="editOpen && canEdit && !collectionActive" id="stylist-edit-panel" class="card stylist-edit-panel" data-testid="stylist-edit-panel">
             <EditorSettings id-prefix="stylist-editor" scope-key="stylist.edit_editor_scope" />
             <label class="form-label" for="stylist-edit-instruction">{{ t('stylist.edit_question') }}</label>
             <textarea id="stylist-edit-instruction" v-model="editInstruction" class="form-textarea" rows="3" :maxlength="EDIT_INSTRUCTION_MAX" :disabled="editing" :placeholder="t('stylist.edit_placeholder')" data-testid="stylist-edit-instruction"></textarea>
@@ -664,7 +699,7 @@ onUnmounted(() => {
           <div v-if="selectedFrame?.faceSwap?.startsWith('skipped:')" class="form-hint" data-testid="stylist-face-swap-skipped">{{ t('stylist.edit_face_skipped', { reason: selectedFrame.faceSwap.slice('skipped:'.length) }) }}</div>
           <div v-if="selectedFrame?.facePass?.startsWith('skipped:')" class="form-hint" data-testid="stylist-face-pass-skipped">{{ t('stylist.face_pass_skipped', { reason: selectedFrame.facePass.slice('skipped:'.length) }) }}</div>
           <div v-if="selectedFrame?.anatomyWarning" class="form-hint" data-testid="stylist-anatomy-warning">{{ anatomyWarningText(selectedFrame) }}</div>
-          <details v-if="canEdit && bigImage && !liveImage" class="card stylist-more" data-testid="stylist-detail-panel">
+          <details v-if="canEdit && bigImage && !liveImage && !collectionActive" class="card stylist-more" data-testid="stylist-detail-panel">
             <summary>{{ t('stylist.detail_title') }}</summary>
             <DetailRestorePanel :frame="selectedFrame" :target="bigImage" :restore="restoreDetailsFrame" />
           </details>
@@ -680,7 +715,7 @@ onUnmounted(() => {
                 <img v-if="f.itemId && thumbs[f.itemId]" :src="thumbs[f.itemId]" alt="" />
                 <span v-if="garmentMissed(f)" class="stylist-thumb-badge" data-testid="stylist-frame-no-garment">{{ t('stylist.frame_no_garment') }}</span>
                 <span v-if="f.anatomyWarning" class="stylist-thumb-badge stylist-anatomy-badge" :title="anatomyWarningText(f)" data-testid="stylist-anatomy-badge">{{ t('stylist.anatomy_badge') }}</span>
-                <span class="stylist-thumb-text" :class="{ 'on-image': f.itemId && thumbs[f.itemId] }" data-testid="stylist-frame-caption">{{ i + 1 }} · {{ t('stylist.frame_' + f.status) }}</span>
+                <span class="stylist-thumb-text" :class="{ 'on-image': f.itemId && thumbs[f.itemId] }" data-testid="stylist-frame-caption">{{ i + 1 }} · {{ archivedCollectionFrame(f) ? t('collection.in_history') : t('stylist.frame_' + f.status) }}</span>
               </button>
             </div>
           </div>
@@ -693,8 +728,17 @@ onUnmounted(() => {
           <button class="btn btn-sm" :class="sourceMode ? 'btn-primary' : 'btn-secondary'" :disabled="modeLocked" :aria-pressed="sourceMode" data-testid="stylist-source-mode" @click="sourceMode = true">{{ t('source.mode') }}</button>
         </div>
         <p v-if="sourceSubmitting" class="form-hint" role="status">{{ t('source.submitting') }}</p>
+        <label v-if="!sourceMode && form.planningMode !== 'manual'" class="form-label collection-toggle"><input type="checkbox" :checked="collectionEnabled" @change="onCollectionEnabled" :disabled="collectionBusy || collectionPreparing" data-testid="collection-enabled" /> {{ t('collection.enabled') }}</label>
         <SourceVariantsPanel v-show="sourceMode" :face-swap-on="faceSwapOn" :locked="shooting || frames.some(f => ['pending', 'running'].includes(f.status))" @source="sourcePhoto = $event" @busy="sourceBusy = $event" @queued="sourceQueued" />
-        <div v-show="!sourceMode" class="gen-sections accordion">
+        <div v-show="!sourceMode" class="gen-sections">
+        <div v-if="collectionActive" class="collection-settings-notice" role="status" data-testid="collection-settings-locked">
+          <p class="form-hint">{{ t(collectionPreparing ? 'collection.settings_planning' : 'collection.settings_locked') }}</p>
+          <template v-if="!collectionPreparing">
+            <button class="btn btn-secondary btn-sm" :disabled="collectionBusy" data-testid="collection-settings-new" @click="collectionState.newCollection">{{ t('collection.new') }}</button>
+            <p class="form-hint">{{ t('collection.new_hint') }}</p>
+          </template>
+        </div>
+        <fieldset class="accordion stylist-settings" :disabled="collectionActive || collectionBusy">
           <div class="card" :class="{ collapsed: openSection !== 'person' }" data-testid="stylist-section-person">
             <div class="card-header card-toggle" @click="setOpenSection('person')">
               <span class="card-heading"><span class="card-num mono">01</span><span class="card-heading-text"><span class="card-title">{{ t('stylist.section_person') }}</span><span class="card-subtitle">{{ sectionSub.person }}</span></span></span>
@@ -749,13 +793,20 @@ onUnmounted(() => {
               <div class="card-body">
                 <div class="form-group">
                   <label class="form-label" for="stylist-planning-mode">{{ t('stylist.planning_mode') }}</label>
-                  <select id="stylist-planning-mode" class="form-select" :value="form.planningMode" @change="onPlanningModeChange" :disabled="planning || shooting" data-testid="stylist-planning-mode">
+                  <select id="stylist-planning-mode" class="form-select" :value="form.planningMode" @change="onPlanningModeChange" :disabled="planning || shooting || collectionActive" data-testid="stylist-planning-mode">
                     <option value="manual">{{ t('stylist.planning_manual') }}</option>
                     <option value="auto">{{ t('stylist.planning_auto') }}</option>
                     <option value="mixed">{{ t('stylist.planning_mixed') }}</option>
                   </select>
                   <div class="form-hint">{{ t('stylist.planning_' + form.planningMode + '_hint') }}</div>
                   <label v-if="form.planningMode !== 'manual'" class="form-label"><input type="checkbox" v-model="form.targetLocked" data-testid="stylist-target-locked" /> {{ t('stylist.auto_lock_target') }}</label>
+                </div>
+                <div v-if="form.planningMode !== 'manual'" class="form-group">
+                  <template v-if="collectionEnabled">
+                    <label class="form-label" for="collection-count">{{ t('collection.count') }}</label>
+                    <input id="collection-count" class="form-input stylist-narrow" type="number" min="1" :max="COLLECTION_COUNT_MAX" v-model.number="collectionCount" :disabled="!!collection" data-testid="collection-count" />
+                    <p class="form-hint">{{ t('collection.count_hint') }}</p>
+                  </template>
                 </div>
                 <div v-if="showTargetControls && targetKinds.length" class="form-group">
                   <label class="form-label">{{ t('stylist.target') }}</label>
@@ -839,11 +890,17 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
+        </fieldset>
         </div>
 
         <div v-if="!sourceMode" class="gen-actions">
+          <PlanningProgress :progress="planningProgress" />
+          <div v-if="planningStatus" class="flex-between gap-2 mb-2" role="status" data-testid="stylist-planning-status">
+            <span class="fs-sm text-dim">{{ t('stylist.planning_' + planningStatus) }}</span>
+            <button type="button" class="btn btn-secondary btn-sm" data-testid="stylist-planning-cancel" :disabled="!planningJobId || planningStatus === 'completed'" @click="cancelPlanning">{{ t('queue.cancel') }}</button>
+          </div>
           <div class="gen-actions-row">
-            <button class="btn btn-primary btn-generate stylist-action" :disabled="!canPlan" data-testid="stylist-plan" @click="makePlan">{{ planning ? t('stylist.planning') : form.planningMode === 'manual' ? t('stylist.plan') : t('stylist.auto_suggest') }}</button>
+            <button class="btn btn-primary btn-generate stylist-action" :disabled="!canPlan" data-testid="stylist-plan" @click="onPlan">{{ collectionEnabled ? t('collection.prepare') : planning ? t('stylist.planning') : form.planningMode === 'manual' ? t('stylist.plan') : t('stylist.auto_suggest') }}</button>
           </div>
           <div v-if="planBlocked" class="form-hint stylist-blocked" data-testid="stylist-plan-blocked">{{ planBlocked }}</div>
           <div v-if="shotNotice" class="form-hint stylist-blocked" data-testid="stylist-shot-notice">{{ shotNotice }}</div>
@@ -869,6 +926,13 @@ onUnmounted(() => {
   .stylist-page .gen-controls { flex: none; height: 70vh; min-height: 20rem; }
 }
 
+.stylist-settings { border: 0; margin: 0; padding: 0; min-width: 0; }
+.collection-toggle { padding: var(--sp-2) var(--sp-3); margin: 0; }
+.collection-settings-notice { flex-shrink: 0; padding: var(--sp-2) var(--sp-3) var(--sp-3); border-bottom: 1px solid var(--border); }
+.collection-settings-notice .form-hint { margin: 0; }
+.collection-settings-notice .btn { margin: var(--sp-2) 0; }
+.stylist-plan-content { container-type: inline-size; display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; gap: 10px; }
+.stylist-plan-content > * { flex-shrink: 0; }
 .stylist-switch { display: flex; gap: 8px; flex-shrink: 0; align-items: center; }
 .stylist-mode { padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 .stylist-shoot-bar { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }

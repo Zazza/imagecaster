@@ -142,7 +142,7 @@ func (s *Service) CancelJob(id int64) error {
 		return fmt.Errorf("job not found")
 	}
 
-	if job.Status == StatusRunning || job.Status == StatusPending {
+	if job.Status == StatusRunning || job.Status == StatusPending || (job.Status == StatusPaused && job.Type == JobStylistPlan) {
 		s.worker.mu.Lock()
 		if s.worker.current != nil && s.worker.current.ID == id && s.worker.cancelFn != nil {
 			s.worker.cancelFn(sd.ErrUserCancel)
@@ -152,7 +152,7 @@ func (s *Service) CancelJob(id int64) error {
 		if err != nil {
 			return err
 		}
-		if job.Status == StatusPending {
+		if job.Status == StatusPending || job.Status == StatusPaused {
 			s.cleanupJob(id)
 		}
 		s.emit.Emit(EventQueueChanged)
@@ -227,4 +227,15 @@ func (s *Service) ResumePausedJobs() (int, error) {
 
 func (s *Service) HasPausedJobs() (bool, error) {
 	return s.store.HasPausedJobs()
+}
+
+func (s *Service) LatestPlanning(source string) (*Job, error) { return s.store.LatestPlanning(source) }
+func (s *Service) PlanningJob(id int64) (*Job, error)         { return s.store.Get(id) }
+func (s *Service) ConsumePlanning(id int64, source string) error {
+	if err := s.store.ConsumePlanning(id, source); err != nil {
+		return err
+	}
+	s.cleanupJob(id)
+	s.emit.Emit(EventQueueChanged)
+	return nil
 }

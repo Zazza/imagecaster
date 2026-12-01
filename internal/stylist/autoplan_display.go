@@ -73,6 +73,7 @@ func localizeSuggest(chat Ideas, model, locale string, plan *SuggestResult) bool
 			start++
 			continue
 		}
+		ReportPlanningProgress(chat, PlanningProgress{Stage: "translating"})
 		translated, err := TranslateToRu(chat, model, sources[start:end])
 		if err != nil {
 			failed = true
