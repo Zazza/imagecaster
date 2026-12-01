@@ -106,6 +106,7 @@ type mockSD struct {
 	img2img         func(req sd.Img2ImgRequest) (*sd.Txt2ImgResponse, error)
 	upscale         func(base64Img string, upscaler string, scale float64) (string, error)
 	getUpscalers    func() ([]sd.Upscaler, error)
+	getLoRAs        func() ([]sd.LoRA, error)
 	progressFn      func(sd.JobStatus)
 	setModel        func(modelName string) error
 	setModelModules func(modelName string, modules []string) error
@@ -165,7 +166,15 @@ func (m *mockSD) GetModels() ([]sd.SDModel, error)       { return nil, nil }
 func (m *mockSD) GetSamplers() ([]sd.Sampler, error)     { return nil, nil }
 func (m *mockSD) GetSchedulers() ([]sd.Scheduler, error) { return nil, nil }
 func (m *mockSD) GetVAEs() ([]sd.VAE, error)             { return nil, nil }
-func (m *mockSD) GetLoRAs() ([]sd.LoRA, error)           { return nil, nil }
+func (m *mockSD) GetLoRAs() ([]sd.LoRA, error) {
+	m.mu.Lock()
+	fn := m.getLoRAs
+	m.mu.Unlock()
+	if fn == nil {
+		return nil, nil
+	}
+	return fn()
+}
 
 func (m *mockSD) GetUpscalers() ([]sd.Upscaler, error) {
 	m.mu.Lock()

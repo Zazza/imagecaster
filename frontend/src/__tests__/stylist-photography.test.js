@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { api } from '../api.js'
 import { applyPlanSnapshot, applyTemplate, templateSnapshot, restorePlan, planSnapshot, resetStylistPlan, useStylistPlan } from '../composables/useStylistPlan.js'
 
@@ -159,6 +160,7 @@ it('refuses a stale replacement and keeps old series without reusing incompatibl
  let finish
  api.stylistSuggest.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
  const pending = state.suggestPlan()
+ await flushPromises()
  state.form.wish = 'different lighting and place'
  finish(proposal())
  await pending

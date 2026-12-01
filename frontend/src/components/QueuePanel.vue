@@ -3,6 +3,8 @@ import { ref, computed } from 'vue'
 import { useQueue } from '../composables/useQueue.js'
 import { api } from '../api.js'
 import { t } from '../i18n/index.js'
+import { planningProgress } from '../planningProgress.js'
+import PlanningProgress from './stylist/PlanningProgress.vue'
 import { X, Pause, Play, AlertCircle, Loader, RotateCcw } from 'lucide-vue-next'
 
 const {
@@ -29,6 +31,7 @@ const typeLabelKeys = {
   from_image: 'queue.type_from_image',
   batch_item: 'queue.type_batch_item',
   compound: 'queue.type_compound',
+  stylist_plan: 'queue.type_stylist_plan',
   stylist_frame: 'queue.type_stylist_frame',
   retouch: 'queue.type_retouch',
   post_save: 'queue.type_post_save',
@@ -170,7 +173,8 @@ function formatTime(ts) {
             <span class="qi-time">{{ formatTime(job.created_at) }}</span>
           </div>
 
-          <div v-if="job.status === 'running' && job.progress > 0" class="qi-progress">
+          <PlanningProgress :progress="planningProgress(job)" />
+          <div v-if="job.type !== 'stylist_plan' && job.status === 'running' && job.progress > 0" class="qi-progress">
             <div class="qi-progress-bar">
               <div class="qi-progress-fill" :style="{ width: formatProgress(job.progress) }"></div>
             </div>

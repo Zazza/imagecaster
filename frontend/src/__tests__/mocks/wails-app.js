@@ -59,4 +59,36 @@ export function createAppMock(overrides = {}) {
   return mock
 }
 
-export default createAppMock()
+const shared = createAppMock()
+let planningAPI
+export function configurePlanningAdapter(api) { planningAPI = api }
+let planningID = 0
+const planningJobs = new Map()
+shared.EnqueueStylistPlanning.mockImplementation(async request => {
+  const id = ++planningID
+  const result = (async () => {
+    const api = planningAPI
+    try {
+      let planning
+      if (request.mode === 'suggest') planning = { mode: request.mode, suggestion: await api.stylistSuggest(request.suggest) }
+      else {
+        const { translateCustom } = await import('../../composables/useStylistPlan.js')
+        const { t } = await import('../../i18n/index.js')
+        let plan
+        try { plan = await translateCustom(request.plan) }
+        catch (error) { throw new Error(t('stylist.custom_translate_failed', { error: String(error?.message || error) })) }
+        if (request.mode === 'plan') planning = { mode: request.mode, plan: await api.stylistPlan(plan) }
+        else planning = { mode: request.mode, series: await api.stylistRegenerateSeries(plan, request.index) }
+      }
+      return { id, status: 'completed', params: JSON.stringify(request), result: JSON.stringify({ planning }) }
+    } catch (error) {
+      return { id, status: 'failed', error: String(error?.message || error) }
+    }
+  })()
+  planningJobs.set(id, result)
+  return id
+})
+shared.GetLatestStylistPlanning.mockResolvedValue(null)
+shared.ConsumeStylistPlanning.mockImplementation(async id => { planningJobs.delete(id) })
+shared.GetQueueJobResult.mockImplementation(async id => planningJobs.get(id))
+export default shared

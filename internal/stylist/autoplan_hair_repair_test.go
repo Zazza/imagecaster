@@ -116,7 +116,7 @@ func TestSuggestHairRepairKeepsValidNeighborAsReference(t *testing.T) {
 	assert.Equal(t, neighborHair, got.Series[1].Hair)
 	var input struct {
 		Reference *suggestPromptSeries `json:"reference_series"`
-		Feedback  map[string]string    `json:"repair_feedback"`
+		Feedback  map[string]any       `json:"repair_feedback"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(chat.calls[1].user), &input))
 	require.NotNil(t, input.Reference)

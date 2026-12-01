@@ -6,6 +6,10 @@ export function AddPersonIdentity(arg1, arg2) {
   return window['go']['main']['App']['AddPersonIdentity'](arg1, arg2);
 }
 
+export function AddPersonIdentityFromSet(arg1, arg2) {
+  return window['go']['main']['App']['AddPersonIdentityFromSet'](arg1, arg2);
+}
+
 export function AnalyzeImage(arg1, arg2) {
   return window['go']['main']['App']['AnalyzeImage'](arg1, arg2);
 }
@@ -50,12 +54,20 @@ export function CheckServer() {
   return window['go']['main']['App']['CheckServer']();
 }
 
+export function ClearDiagnostics(arg1) {
+  return window['go']['main']['App']['ClearDiagnostics'](arg1);
+}
+
 export function ClearSession() {
   return window['go']['main']['App']['ClearSession']();
 }
 
 export function CompilePostStyle(arg1) {
   return window['go']['main']['App']['CompilePostStyle'](arg1);
+}
+
+export function ConsumeStylistPlanning(arg1) {
+  return window['go']['main']['App']['ConsumeStylistPlanning'](arg1);
 }
 
 export function CreateCompoundPreset(arg1) {
@@ -80,10 +92,6 @@ export function CreateResolution(arg1) {
 
 export function CreateSession(arg1) {
   return window['go']['main']['App']['CreateSession'](arg1);
-}
-
-export function DescribePhoto(arg1, arg2, arg3) {
-  return window['go']['main']['App']['DescribePhoto'](arg1, arg2, arg3);
 }
 
 export function DeleteCompoundPreset(arg1) {
@@ -142,6 +150,14 @@ export function DescribeForStyle(arg1) {
   return window['go']['main']['App']['DescribeForStyle'](arg1);
 }
 
+export function DescribePhoto(arg1, arg2, arg3) {
+  return window['go']['main']['App']['DescribePhoto'](arg1, arg2, arg3);
+}
+
+export function DiagnosticsStorage() {
+  return window['go']['main']['App']['DiagnosticsStorage']();
+}
+
 export function DiscoverServers() {
   return window['go']['main']['App']['DiscoverServers']();
 }
@@ -174,6 +190,10 @@ export function EnqueueFromImage(arg1) {
   return window['go']['main']['App']['EnqueueFromImage'](arg1);
 }
 
+export function EnqueueImageResolutionUpscale(arg1, arg2) {
+  return window['go']['main']['App']['EnqueueImageResolutionUpscale'](arg1, arg2);
+}
+
 export function EnqueueLook(arg1) {
   return window['go']['main']['App']['EnqueueLook'](arg1);
 }
@@ -184,6 +204,14 @@ export function EnqueuePost4K(arg1) {
 
 export function EnqueuePostSave(arg1) {
   return window['go']['main']['App']['EnqueuePostSave'](arg1);
+}
+
+export function EnqueueResolutionUpscale(arg1, arg2) {
+  return window['go']['main']['App']['EnqueueResolutionUpscale'](arg1, arg2);
+}
+
+export function EnqueueStylistPlanning(arg1) {
+  return window['go']['main']['App']['EnqueueStylistPlanning'](arg1);
 }
 
 export function EnqueueTxt2Img(arg1) {
@@ -246,6 +274,10 @@ export function GetLLMSetup() {
   return window['go']['main']['App']['GetLLMSetup']();
 }
 
+export function GetLatestStylistPlanning() {
+  return window['go']['main']['App']['GetLatestStylistPlanning']();
+}
+
 export function GetLogEntries() {
   return window['go']['main']['App']['GetLogEntries']();
 }
@@ -264,6 +296,10 @@ export function GetQueue() {
 
 export function GetQueueActiveCount() {
   return window['go']['main']['App']['GetQueueActiveCount']();
+}
+
+export function GetQueueJobResult(arg1) {
+  return window['go']['main']['App']['GetQueueJobResult'](arg1);
 }
 
 export function GetSDLoRAs() {
@@ -398,6 +434,10 @@ export function MoveSessionItems(arg1, arg2) {
   return window['go']['main']['App']['MoveSessionItems'](arg1, arg2);
 }
 
+export function OpenDiagnosticsFolder() {
+  return window['go']['main']['App']['OpenDiagnosticsFolder']();
+}
+
 export function OpenImportCompoundFile() {
   return window['go']['main']['App']['OpenImportCompoundFile']();
 }
@@ -416,6 +456,30 @@ export function PauseQueue() {
 
 export function PauseTraining(arg1) {
   return window['go']['main']['App']['PauseTraining'](arg1);
+}
+
+export function PersonSetAdd(arg1) {
+  return window['go']['main']['App']['PersonSetAdd'](arg1);
+}
+
+export function PersonSetList(arg1) {
+  return window['go']['main']['App']['PersonSetList'](arg1);
+}
+
+export function PersonSetRemove(arg1) {
+  return window['go']['main']['App']['PersonSetRemove'](arg1);
+}
+
+export function PersonSetRename(arg1, arg2) {
+  return window['go']['main']['App']['PersonSetRename'](arg1, arg2);
+}
+
+export function PersonSetSummary() {
+  return window['go']['main']['App']['PersonSetSummary']();
+}
+
+export function PersonSetThumb(arg1) {
+  return window['go']['main']['App']['PersonSetThumb'](arg1);
 }
 
 export function PickPeopleFolder() {
@@ -514,8 +578,8 @@ export function RetryQueueJob(arg1) {
   return window['go']['main']['App']['RetryQueueJob'](arg1);
 }
 
-export function SavePostToHistory(arg1) {
-  return window['go']['main']['App']['SavePostToHistory'](arg1);
+export function RollbackPerson(arg1) {
+  return window['go']['main']['App']['RollbackPerson'](arg1);
 }
 
 export function SaveExportPreset(arg1) {
@@ -532,6 +596,10 @@ export function SaveLLMChoice(arg1, arg2) {
 
 export function SavePostRecipe(arg1) {
   return window['go']['main']['App']['SavePostRecipe'](arg1);
+}
+
+export function SavePostToHistory(arg1) {
+  return window['go']['main']['App']['SavePostToHistory'](arg1);
 }
 
 export function SaveWindowLayout(arg1) {
@@ -578,6 +646,46 @@ export function StylistAppearance(arg1) {
   return window['go']['main']['App']['StylistAppearance'](arg1);
 }
 
+export function StylistCollectionClear() {
+  return window['go']['main']['App']['StylistCollectionClear']();
+}
+
+export function StylistCollectionDeleteItem(arg1, arg2) {
+  return window['go']['main']['App']['StylistCollectionDeleteItem'](arg1, arg2);
+}
+
+export function StylistCollectionGet() {
+  return window['go']['main']['App']['StylistCollectionGet']();
+}
+
+export function StylistCollectionLaunch(arg1) {
+  return window['go']['main']['App']['StylistCollectionLaunch'](arg1);
+}
+
+export function StylistCollectionPause() {
+  return window['go']['main']['App']['StylistCollectionPause']();
+}
+
+export function StylistCollectionRegenerateItem(arg1, arg2) {
+  return window['go']['main']['App']['StylistCollectionRegenerateItem'](arg1, arg2);
+}
+
+export function StylistCollectionResume() {
+  return window['go']['main']['App']['StylistCollectionResume']();
+}
+
+export function StylistCollectionStart(arg1) {
+  return window['go']['main']['App']['StylistCollectionStart'](arg1);
+}
+
+export function StylistCollectionUpdateItem(arg1, arg2, arg3) {
+  return window['go']['main']['App']['StylistCollectionUpdateItem'](arg1, arg2, arg3);
+}
+
+export function StylistDeletePlan(arg1) {
+  return window['go']['main']['App']['StylistDeletePlan'](arg1);
+}
+
 export function StylistDeletePreset(arg1) {
   return window['go']['main']['App']['StylistDeletePreset'](arg1);
 }
@@ -586,60 +694,32 @@ export function StylistDescribeGarment(arg1) {
   return window['go']['main']['App']['StylistDescribeGarment'](arg1);
 }
 
-export function UpscaleSessionItem(arg1, arg2) {
-  return window['go']['main']['App']['UpscaleSessionItem'](arg1, arg2);
-}
-
-export function StylistSaveGarment(arg1) {
-  return window['go']['main']['App']['StylistSaveGarment'](arg1);
-}
-
-export function StylistLoadGarment() {
-  return window['go']['main']['App']['StylistLoadGarment']();
-}
-
-export function StylistReshoot(arg1, arg2) {
-  return window['go']['main']['App']['StylistReshoot'](arg1, arg2);
-}
-
-export function StylistEditWithEditor(arg1) {
-  return window['go']['main']['App']['StylistEditWithEditor'](arg1);
+export function StylistDetailSource(arg1, arg2) {
+  return window['go']['main']['App']['StylistDetailSource'](arg1, arg2);
 }
 
 export function StylistEdit(arg1, arg2) {
   return window['go']['main']['App']['StylistEdit'](arg1, arg2);
 }
 
-export function StylistLoadPlan() {
-  return window['go']['main']['App']['StylistLoadPlan']();
-}
-
-export function StylistSavePlan(arg1) {
-  return window['go']['main']['App']['StylistSavePlan'](arg1);
-}
-
-export function StylistLastShoot() {
-  return window['go']['main']['App']['StylistLastShoot']();
+export function StylistEditWithEditor(arg1) {
+  return window['go']['main']['App']['StylistEditWithEditor'](arg1);
 }
 
 export function StylistFrames(arg1) {
   return window['go']['main']['App']['StylistFrames'](arg1);
 }
 
-export function StylistPlans() {
-  return window['go']['main']['App']['StylistPlans']();
+export function StylistLastShoot() {
+  return window['go']['main']['App']['StylistLastShoot']();
 }
 
-export function StylistSaveNamedPlan(arg1, arg2, arg3) {
-  return window['go']['main']['App']['StylistSaveNamedPlan'](arg1, arg2, arg3);
+export function StylistLoadGarment() {
+  return window['go']['main']['App']['StylistLoadGarment']();
 }
 
-export function StylistRenamePlan(arg1, arg2) {
-  return window['go']['main']['App']['StylistRenamePlan'](arg1, arg2);
-}
-
-export function StylistDeletePlan(arg1) {
-  return window['go']['main']['App']['StylistDeletePlan'](arg1);
+export function StylistLoadPlan() {
+  return window['go']['main']['App']['StylistLoadPlan']();
 }
 
 export function StylistPickGarment() {
@@ -650,6 +730,10 @@ export function StylistPlan(arg1) {
   return window['go']['main']['App']['StylistPlan'](arg1);
 }
 
+export function StylistPlans() {
+  return window['go']['main']['App']['StylistPlans']();
+}
+
 export function StylistPresets() {
   return window['go']['main']['App']['StylistPresets']();
 }
@@ -658,8 +742,32 @@ export function StylistRegenerateSeries(arg1, arg2) {
   return window['go']['main']['App']['StylistRegenerateSeries'](arg1, arg2);
 }
 
+export function StylistRenamePlan(arg1, arg2) {
+  return window['go']['main']['App']['StylistRenamePlan'](arg1, arg2);
+}
+
 export function StylistRenamePreset(arg1, arg2) {
   return window['go']['main']['App']['StylistRenamePreset'](arg1, arg2);
+}
+
+export function StylistReshoot(arg1, arg2) {
+  return window['go']['main']['App']['StylistReshoot'](arg1, arg2);
+}
+
+export function StylistRestoreDetails(arg1) {
+  return window['go']['main']['App']['StylistRestoreDetails'](arg1);
+}
+
+export function StylistSaveGarment(arg1) {
+  return window['go']['main']['App']['StylistSaveGarment'](arg1);
+}
+
+export function StylistSaveNamedPlan(arg1, arg2, arg3) {
+  return window['go']['main']['App']['StylistSaveNamedPlan'](arg1, arg2, arg3);
+}
+
+export function StylistSavePlan(arg1) {
+  return window['go']['main']['App']['StylistSavePlan'](arg1);
 }
 
 export function StylistSavePreset(arg1) {
@@ -670,12 +778,28 @@ export function StylistShoot(arg1) {
   return window['go']['main']['App']['StylistShoot'](arg1);
 }
 
-export function StylistTranslateRu(arg1) {
-  return window['go']['main']['App']['StylistTranslateRu'](arg1);
+export function StylistShootOptions(arg1) {
+  return window['go']['main']['App']['StylistShootOptions'](arg1);
+}
+
+export function StylistSourcePlan(arg1) {
+  return window['go']['main']['App']['StylistSourcePlan'](arg1);
+}
+
+export function StylistSourceShoot(arg1) {
+  return window['go']['main']['App']['StylistSourceShoot'](arg1);
+}
+
+export function StylistSuggest(arg1) {
+  return window['go']['main']['App']['StylistSuggest'](arg1);
 }
 
 export function StylistTranslate(arg1) {
   return window['go']['main']['App']['StylistTranslate'](arg1);
+}
+
+export function StylistTranslateRu(arg1) {
+  return window['go']['main']['App']['StylistTranslateRu'](arg1);
 }
 
 export function SwitchSession(arg1) {
@@ -688,6 +812,10 @@ export function SyncPresets() {
 
 export function TrainPerson(arg1, arg2, arg3, arg4, arg5, arg6) {
   return window['go']['main']['App']['TrainPerson'](arg1, arg2, arg3, arg4, arg5, arg6);
+}
+
+export function TrainPersonFromSet(arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
+  return window['go']['main']['App']['TrainPersonFromSet'](arg1, arg2, arg3, arg4, arg5, arg6, arg7);
 }
 
 export function TrainPersonReplace(arg1, arg2, arg3, arg4, arg5, arg6) {
@@ -730,90 +858,10 @@ export function UpscaleImage(arg1) {
   return window['go']['main']['App']['UpscaleImage'](arg1);
 }
 
+export function UpscaleSessionItem(arg1, arg2) {
+  return window['go']['main']['App']['UpscaleSessionItem'](arg1, arg2);
+}
+
 export function Version() {
   return window['go']['main']['App']['Version']();
-}
-
-export function PersonSetAdd(arg1) {
-  return window['go']['main']['App']['PersonSetAdd'](arg1);
-}
-
-export function PersonSetList(arg1) {
-  return window['go']['main']['App']['PersonSetList'](arg1);
-}
-
-export function PersonSetThumb(arg1) {
-  return window['go']['main']['App']['PersonSetThumb'](arg1);
-}
-
-export function PersonSetRemove(arg1) {
-  return window['go']['main']['App']['PersonSetRemove'](arg1);
-}
-
-export function PersonSetSummary() {
-  return window['go']['main']['App']['PersonSetSummary']();
-}
-
-export function PersonSetRename(arg1, arg2) {
-  return window['go']['main']['App']['PersonSetRename'](arg1, arg2);
-}
-
-export function TrainPersonFromSet(arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
-  return window['go']['main']['App']['TrainPersonFromSet'](arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-}
-
-export function RollbackPerson(arg1) {
-  return window['go']['main']['App']['RollbackPerson'](arg1);
-}
-
-export function AddPersonIdentityFromSet(arg1, arg2) {
-  return window['go']['main']['App']['AddPersonIdentityFromSet'](arg1, arg2);
-}
-
-export function StylistDetailSource(arg1, arg2) {
-  return window['go']['main']['App']['StylistDetailSource'](arg1, arg2);
-}
-
-export function StylistRestoreDetails(arg1) {
-  return window['go']['main']['App']['StylistRestoreDetails'](arg1);
-}
-
-export function DiagnosticsStorage() {
-  return window['go']['main']['App']['DiagnosticsStorage']();
-}
-
-export function OpenDiagnosticsFolder() {
-  return window['go']['main']['App']['OpenDiagnosticsFolder']();
-}
-
-export function ClearDiagnostics(arg1) {
-  return window['go']['main']['App']['ClearDiagnostics'](arg1);
-}
-
-export function StylistSuggest(arg1) {
-  return window['go']['main']['App']['StylistSuggest'](arg1);
-}
-
-export function StylistShootOptions(arg1) {
-  return window['go']['main']['App']['StylistShootOptions'](arg1);
-}
-
-export function EnqueueResolutionUpscale(arg1, arg2) {
-  return window['go']['main']['App']['EnqueueResolutionUpscale'](arg1, arg2);
-}
-
-export function EnqueueImageResolutionUpscale(arg1, arg2) {
-  return window['go']['main']['App']['EnqueueImageResolutionUpscale'](arg1, arg2);
-}
-
-export function GetQueueJobResult(arg1) {
-  return window['go']['main']['App']['GetQueueJobResult'](arg1);
-}
-
-export function StylistSourcePlan(arg1) {
-  return window['go']['main']['App']['StylistSourcePlan'](arg1);
-}
-
-export function StylistSourceShoot(arg1) {
-  return window['go']['main']['App']['StylistSourceShoot'](arg1);
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"unicode"
@@ -38,6 +39,12 @@ const (
 	qwenEditSteps         = 20
 	qwenEditCfgScale      = 6.0
 	qwenAlign             = 32
+	mossEditModel         = "moss_image_sft_bf16"
+	mossEditSteps         = 20
+	mossEditCfgScale      = 3.0
+	mossEditScheduler     = "discrete"
+	mossEditLoraName      = "armV5-moss-edit-lora"
+	mossEditLoraWeight    = 1.0
 
 	editPromptSuffix = ". Keep the person, face, pose, background and composition unchanged, and keep the original lighting and color palette so the new clothing matches the photo."
 
@@ -92,6 +99,15 @@ func withReference(spec sd.ModelSpec) sd.ModelSpec {
 	return spec
 }
 
+func withEditReference(spec sd.ModelSpec) sd.ModelSpec {
+	ref := withReference(spec)
+	if config.ModelMatchesCSV(spec.Checkpoint, "moss") {
+		ref.KleinReference = false
+		ref.MossReference = true
+	}
+	return ref
+}
+
 func alignTo(w, h, align int) (int, int) {
 	w = w / align * align
 	h = h / align * align
@@ -139,6 +155,8 @@ func resolveEditModel(model string) (editModelProfile, error) {
 		return editModelProfile{model: kleinLookModel, family: "klein", steps: kleinEditSteps, cfg: kleinEditCfgScale}, nil
 	case "qwen":
 		return editModelProfile{model: qwenEditModel, family: "qwen-image,qwen_image", steps: qwenEditSteps, cfg: qwenEditCfgScale}, nil
+	case "moss":
+		return editModelProfile{model: mossEditModel, family: "moss", steps: mossEditSteps, cfg: mossEditCfgScale}, nil
 	}
 	if strings.ContainsAny(model, `/\`) || strings.TrimSpace(model) != model {
 		return editModelProfile{}, fmt.Errorf("unsupported editor model %q", truncateRunes(model, editLabelMax))
@@ -157,12 +175,56 @@ func resolveEditModel(model string) (editModelProfile, error) {
 			prof.family, prof.steps, prof.cfg = "flux3", flux3EditSteps, kleinEditCfgScale
 		case qwenEditModel:
 			prof.family, prof.steps, prof.cfg = "qwen-image,qwen_image", qwenEditSteps, qwenEditCfgScale
+		case mossEditModel:
+			prof.family, prof.steps, prof.cfg = "moss", mossEditSteps, mossEditCfgScale
 		default:
 			return editModelProfile{}, fmt.Errorf("unsupported editor model %q", truncateRunes(model, editLabelMax))
 		}
 		return prof, nil
 	}
 	return editModelProfile{}, fmt.Errorf("unsupported editor model %q", truncateRunes(model, editLabelMax))
+}
+
+func editSchedulerFor(family string) string {
+	if family == "moss" {
+		return mossEditScheduler
+	}
+	return editScheduler
+}
+
+func appendMossEditLora(loras []preset.LoRAEntry) ([]preset.LoRAEntry, error) {
+	for _, l := range loras {
+		if strings.EqualFold(strings.TrimSpace(l.Name), mossEditLoraName) {
+			return loras, nil
+		}
+	}
+	if len(loras) >= editMaxLoras {
+		return nil, fmt.Errorf("too many loras with Moss: the edit LoRA takes one slot, so at most %d own loras (got %d)", editMaxLoras-1, len(loras))
+	}
+	return append(loras, preset.LoRAEntry{Name: mossEditLoraName, Weight: mossEditLoraWeight}), nil
+}
+
+func (s *Service) requireMossEditLora() error {
+	loras, err := s.sd.GetLoRAs()
+	if err != nil {
+		return fmt.Errorf("check Moss edit lora: %w", err)
+	}
+	for _, l := range loras {
+		if strings.EqualFold(strings.TrimSuffix(l.Name, filepath.Ext(l.Name)), mossEditLoraName) {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s is not on the server — download it in Catalog (Moss edit needs this LoRA, otherwise the photo is redrawn instead of edited)", mossEditLoraName+".safetensors")
+}
+
+func removeMossEditLora(loras []preset.LoRAEntry) []preset.LoRAEntry {
+	out := make([]preset.LoRAEntry, 0, len(loras))
+	for _, l := range loras {
+		if !strings.EqualFold(strings.TrimSpace(l.Name), mossEditLoraName) {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 type editStyle struct {
@@ -363,6 +425,15 @@ func (s *Service) EditImage(params EditImageParams) (*GenerateImageResult, error
 	if err != nil {
 		return nil, err
 	}
+	if prof.family == "moss" {
+		loras, err = appendMossEditLora(loras)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.requireMossEditLora(); err != nil {
+			return nil, err
+		}
+	}
 
 	if err := s.sd.HealthCheck(); err != nil {
 		return nil, fmt.Errorf("SD is not available: %w", err)
@@ -373,7 +444,7 @@ func (s *Service) EditImage(params EditImageParams) (*GenerateImageResult, error
 	s.guard.EnsureHeadroom(prof.model, "edit")
 
 	spec := modelSpec(prof.model)
-	refSpec := withReference(spec)
+	refSpec := withEditReference(spec)
 
 	srcW, srcH := filebrowser.DecodeImageSize(params.ImageBase64)
 	if srcW <= 0 || srcH <= 0 {
@@ -402,7 +473,7 @@ func (s *Service) EditImage(params EditImageParams) (*GenerateImageResult, error
 		Prompt:            editPrompt,
 		NegativePrompt:    s.kids.ApplyNegative(""),
 		SamplerName:       editSampler,
-		Scheduler:         editScheduler,
+		Scheduler:         editSchedulerFor(prof.family),
 		Steps:             prof.steps,
 		CfgScale:          prof.cfg,
 		Width:             workW,
@@ -433,9 +504,13 @@ func (s *Service) EditImage(params EditImageParams) (*GenerateImageResult, error
 	redenoiseSkipped := false
 	if params.OutputMode == "quality" {
 		{
+			qualityPrompt := prompt
+			if prof.family == "moss" {
+				qualityPrompt = buildEditPrompt(instruction, styleTags, removeMossEditLora(loras))
+			}
 			qualityReq := sd.Txt2ImgRequest{
 				Model:          spec,
-				Prompt:         prompt,
+				Prompt:         qualityPrompt,
 				NegativePrompt: s.kids.ApplyNegative(""),
 				SamplerName:    editSampler,
 				Scheduler:      editScheduler,

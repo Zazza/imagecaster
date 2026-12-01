@@ -6,10 +6,11 @@ import (
 )
 
 type suggestRepairFeedback struct {
-	Field        string `json:"field"`
-	RejectedText string `json:"rejected_text"`
-	MatchedText  string `json:"matched_text,omitempty"`
-	Problem      string `json:"problem"`
+	Field        string                  `json:"field"`
+	RejectedText string                  `json:"rejected_text"`
+	MatchedText  string                  `json:"matched_text,omitempty"`
+	Problem      string                  `json:"problem"`
+	Errors       []suggestRepairFeedback `json:"errors,omitempty"`
 }
 
 type suggestSeriesFieldError struct {
@@ -28,9 +29,12 @@ func (e *suggestSeriesFieldError) Unwrap() error { return e.cause }
 
 func suggestFieldError(index int, field, label, value string, cause error) error {
 	problem := cause.Error()
-	matched := forbiddenRe.FindString(allowedRe.ReplaceAllString(value, ""))
+	matched := suggestionIdentityMatch(value, Aspect(field))
+	if field == string(AspectHair) && hairHighlightsRe.MatchString(value) {
+		matched = hairHighlightsRe.FindString(value)
+	}
 	if matched != "" {
-		problem = "Remove the matched person-identity attribute while preserving the intended styling. Automatic descriptions must not invent age, skin tone, ethnicity, body shape, facial features or hair colour. Return a complete corrected series."
+		problem = "Remove the matched person-identity attribute while preserving the intended styling. Automatic descriptions must not invent age, skin tone, ethnicity, body shape, facial features or hair colour. Return corrected fields only."
 	}
 	return &suggestSeriesFieldError{
 		cause:    fmt.Errorf("серия %d, %s: %w", index+1, label, cause),
@@ -46,5 +50,15 @@ func suggestFailureFeedback(failures []error) *suggestRepairFeedback {
 	if !errors.As(failures[0], &fieldError) {
 		return nil
 	}
-	return &fieldError.feedback
+	feedback := fieldError.feedback
+	var rejected *suggestSeriesFailures
+	if errors.As(failures[0], &rejected) {
+		for _, failure := range rejected.failures {
+			var field *suggestSeriesFieldError
+			if errors.As(failure, &field) {
+				feedback.Errors = append(feedback.Errors, field.feedback)
+			}
+		}
+	}
+	return &feedback
 }

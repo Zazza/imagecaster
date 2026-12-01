@@ -252,9 +252,10 @@ type Service struct {
 	log      *logger.Logger
 	guard    *MemoryGuard
 
-	ctx      context.Context
-	progress *sdProgressState
-	ideas    *ideaCache
+	planningJobID int64
+	ctx           context.Context
+	progress      *sdProgressState
+	ideas         *ideaCache
 }
 
 func New(

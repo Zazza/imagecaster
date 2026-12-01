@@ -193,12 +193,12 @@ func (s *Service) repairOneTile(src *image.RGBA, box image.Rectangle, strength f
 	}
 	batchSize, batchCount := 1, 1
 	resp, err := s.measuredImg2Img(sd.Img2ImgRequest{
-		Model:             withReference(modelSpec(prof.model)),
+		Model:             prof.referenceSpec(),
 		InitImages:        []string{b64},
 		Prompt:            prof.prompt(repairPrompt),
 		NegativePrompt:    s.kids.ApplyNegative(""),
 		SamplerName:       kleinLookSampler,
-		Scheduler:         kleinLookScheduler,
+		Scheduler:         prof.scheduler(),
 		Steps:             prof.steps,
 		CfgScale:          prof.cfg,
 		Width:             kw,
@@ -254,6 +254,9 @@ func blendRepairCore(dst, src *image.RGBA, fixed *image.RGBA, t repairTileBox, a
 func (s *Service) RepairImage(params RepairParams) (*GenerateImageResult, error) {
 	prof, err := resolvePostEditor(params.Editor, repairSteps)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.requirePostEditorLoras(prof); err != nil {
 		return nil, err
 	}
 	img, mask, strength, err := s.validateRepairParams(params)

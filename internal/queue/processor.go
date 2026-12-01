@@ -48,6 +48,9 @@ func (p *processor) genFor(ctx context.Context, job *Job) (*generation.Service, 
 	if p.gen == nil {
 		return p.gen, func() bool { return false }
 	}
+	if job.Type == JobStylistPlan {
+		return p.gen.ForPlanningQueue(ctx, job.ID), func() bool { return ctx.Err() != nil }
+	}
 	gen := p.gen.PinSession(job.SessionID)
 	if p.scoper == nil {
 		return gen, func() bool { return false }

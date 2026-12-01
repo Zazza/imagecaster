@@ -47,10 +47,43 @@ var forbiddenRe = regexp.MustCompile(`(?i)` + strings.Join([]string{
 	`\blong legs\b`, `\bslender\b`, `\bfull-figured\b`, `\bcurvaceous\b`, `\b(black|brown|red|grey|gray|silver|white|dark|light|golden|copper|pink|blue|purple|dyed|platinum)[- ]hair(ed)?\b`, `\bhair colou?r\b`,
 }, "|"))
 
-var allowedRe = regexp.MustCompile(`(?i)\bman[- ]buns?\b`)
+var allowedRe = regexp.MustCompile(`(?i)\bman[- ]buns?\b|\bhighlights and shadows\b|\b(?:highlights|lowlights) (?:on|across|over|along) (?:the )?(?:fabric|cloth|clothing|garments?|coats?|jackets?|dresses?|silk|satin|wool|leather|metal|glass|water)\b|\b(?:light(?:ing)?|daylight|sunlight|moonlight|backlight(?:ing)?) (?:with )?(?:(?:soft|subtle|gentle|controlled|specular|delicate|bright|warm|cool) )*(?:highlights|lowlights)\b|\bchestnut (?:wood(?:en)?|timber|panels?|paneling|furniture)\b`)
+var hairHighlightsRe = regexp.MustCompile(`(?i)\b(highlights|lowlights)\b`)
+var hairContextRe = regexp.MustCompile(`(?i)\b(?:hair(?:style|cut)?|braids?|buns?|ponytails?|updos?|waves?|curls?|locks?|strands?|tresses)\b`)
+var poseBodyRe = regexp.MustCompile(`(?i)\b(?:the|her|his|their|a|an) body\b`)
+
+func identityCheckedText(text string) string {
+	return allowedRe.ReplaceAllString(text, "")
+}
+
+func suggestionIdentityText(text string, aspect Aspect) string {
+	if aspect == AspectHair {
+		return text
+	}
+	text = identityCheckedText(text)
+	if hairContextRe.MatchString(text) {
+		return text
+	}
+	text = hairHighlightsRe.ReplaceAllString(text, "")
+	if aspect == "" {
+		text = poseBodyRe.ReplaceAllString(text, "")
+	}
+	return text
+}
+
+func suggestionIdentityMatch(text string, aspect Aspect) string {
+	checked := suggestionIdentityText(text, aspect)
+	if matched := forbiddenRe.FindString(checked); matched != "" {
+		return matched
+	}
+	if matched := forbiddenRuRe.FindString(ruAllowedRe.ReplaceAllString(strings.ToLower(checked), "")); matched != "" {
+		return matched
+	}
+	return ""
+}
 
 func Forbidden(text string) bool {
-	return forbiddenRe.MatchString(allowedRe.ReplaceAllString(text, ""))
+	return forbiddenRe.MatchString(identityCheckedText(text))
 }
 
 const ruStart = `(?:^|[^\p{L}])`
@@ -178,7 +211,7 @@ func AskLLM(chat Ideas, model string, req PlanRequest, base *Base, count int) ([
 				val, dst = &in.Background, &got.Background
 			}
 			v := strings.TrimSpace(*val)
-			reason := ideaProblem(v)
+			reason := ideaAspectProblem(v, f)
 			if reason == "" && f == AspectOutfit && len(strings.Fields(v)) < outfitMinWords {
 				reason = "слишком коротко"
 			}
@@ -213,4 +246,11 @@ func ideaProblem(v string) string {
 		return "внешность человека"
 	}
 	return ""
+}
+
+func ideaAspectProblem(v string, aspect Aspect) string {
+	if aspect == AspectHair && hairHighlightsRe.MatchString(v) {
+		return "внешность человека"
+	}
+	return ideaProblem(v)
 }

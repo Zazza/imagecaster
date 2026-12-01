@@ -1,8 +1,9 @@
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, nextTick } from 'vue'
 import { api } from '../api.js'
 import { TRAIN_BASES } from '../people.js'
 import { parseSeedInput } from '../seed.js'
 import { locale, t } from '../i18n/index.js'
+import { planningProgress as readPlanningProgress } from '../planningProgress.js'
 
 export const ASPECTS = ['outfit', 'hair', 'makeup', 'background', 'pose']
 export const FRAMES_MAX = 24
@@ -93,15 +94,6 @@ export async function translateCustom(req) {
     aspects[a] = { ...aspects[a], text: english[k], text_ru: req.aspects[a].text }
   })
   return { ...req, aspects }
-}
-
-async function withTranslatedCustom(req) {
-  try {
-    return await translateCustom(req)
-  } catch (e) {
-    error.value = t('stylist.custom_translate_failed', { error: errText(e) })
-    return null
-  }
 }
 
 export function regenerateRequest(form, series, index, seed = randomSeed()) {
@@ -336,7 +328,6 @@ const view = ref('plan')
 const planEpoch = ref(0)
 let framesSeq = 0
 const inputRevision = ref(0)
-let suggestionSequence = 0
 const suggestionInputs = computed(() => {
   const source = form.planningMode === 'auto' ? { ...form, aspects: defaultAspects() } : form
   return JSON.stringify({
@@ -383,11 +374,12 @@ function restorePlanningOptions(saved) {
   form.planningMode = PLANNING_MODES.includes(saved.planningMode) ? saved.planningMode : 'manual'
   form.targetLocked = saved.targetLocked === true
   form.shootConcept = saved.shootConcept && typeof saved.shootConcept === 'object' ? saved.shootConcept : null
-  suggestionSequence++
   planning.value = false
 }
 
 export function resetStylistPlan() {
+  stopPlanningTracking()
+  planningPoll = null
   Object.assign(form, {
     person: '', gender: '', appearance: '', wish: '', frames: 8, themes: [],
     aspects: defaultAspects(), garment: '', garmentIdentity: '', garmentOutfit: '', seed: '', target: '', targetKind: 'base', presetGroup: null, faceSwap: true, facePass: false, faceRestoreBlend: FACE_RESTORE_DEFAULT, overrides: null, frameSize: 'normal',
@@ -408,6 +400,7 @@ export function resetStylistPlan() {
   framesSeq++
   restored = false
   planRestored = false
+  loadedPlanningSnapshot = null
   planBaseline = null
   currentPlanName.value = ''
   lastSavedGarment = ''
@@ -434,6 +427,7 @@ export async function refreshFrames() {
 
 let restored = false
 let planRestored = false
+let loadedPlanningSnapshot = null
 let planTimer = null
 let lastSavedGarment = ''
 const PLAN_VERSION = 1
@@ -530,6 +524,10 @@ export async function restorePlan() {
     const [raw, garment] = await Promise.all([api.stylistLoadPlan(), api.stylistLoadGarment()])
     if (planRestored) return
     planRestored = true
+    if (raw) {
+      try { loadedPlanningSnapshot = JSON.parse(raw) }
+      catch (e) { console.warn('stylist planning snapshot:', e) }
+    }
     if (raw && !series.value.length && applyPlanSnapshot(raw) && garment && !form.garment) {
       const savedGarmentIdentity = form.garmentIdentity
       form.garment = garment
@@ -541,8 +539,14 @@ export async function restorePlan() {
   }
 }
 
+function persistPlanNow(snapshot, garment = form.garment) {
+  const save = api.stylistSavePlan(snapshot)
+  if (garment === lastSavedGarment) return save
+  return Promise.all([save, api.stylistSaveGarment(garment)]).then(() => { lastSavedGarment = garment })
+}
+
 export function savePlanSoon(delay = 800) {
-  if (!planRestored) return
+  if (!planRestored || pendingPlanning?.installed) return
   clearTimeout(planTimer)
   planTimer = setTimeout(() => {
     planTimer = null
@@ -627,6 +631,201 @@ function errText(e) {
   return String(e?.message || e || '')
 }
 
+const PLANNING_POLL_MS = 1000
+const planningStatus = ref('')
+const planningProgress = ref(null)
+const planningJobId = ref(0)
+let pendingPlanning = null
+let planningTimer = null
+let planningPoll = null
+
+function stopPlanningTracking() {
+  clearTimeout(planningTimer)
+  planningTimer = null
+  pendingPlanning?.resolve?.()
+  pendingPlanning = null
+  planningStatus.value = ''
+  planningProgress.value = null
+  planningJobId.value = 0
+  planning.value = false
+  regenerating.value = -1
+}
+
+function trackPlanning(id, request, index = request.index) {
+  pendingPlanning = { id, request, index, baseline: planSnapshot(), revision: inputRevision.value, installed: false }
+  planningStatus.value = 'pending'
+  planningProgress.value = null
+  planningJobId.value = id || 0
+  planning.value = request.mode !== 'regenerate'
+  regenerating.value = request.mode === 'regenerate' ? index : -1
+  return pendingPlanning
+}
+
+async function enqueuePlanning(request, index) {
+  if (pendingPlanning) return
+  error.value = ''
+  notice.value = ''
+  const immutable = JSON.parse(JSON.stringify({ ...request, client_state: JSON.parse(planSnapshot()) }))
+  const pending = trackPlanning(null, immutable, index)
+  const done = new Promise(resolve => { pending.resolve = resolve })
+  try {
+    clearTimeout(planTimer)
+    await persistPlanNow(JSON.stringify(immutable.client_state))
+    if (pendingPlanning !== pending) return
+    const id = await api.enqueueStylistPlanning(immutable)
+    if (pendingPlanning !== pending) return
+    if (!id) throw new Error(t('stylist.auto_invalid'))
+    pending.id = id
+    planningJobId.value = id
+    await refreshPlanning()
+    return done
+  } catch (e) {
+    if (pendingPlanning === pending) {
+      error.value = errText(e)
+      stopPlanningTracking()
+    }
+  }
+}
+
+function planningSnapshotSignature(snapshot) {
+  const saved = snapshot?.form || {}
+  const source = { ...saved, garment: !!saved.garmentIdentity, ...(saved.planningMode === 'auto' ? { aspects: defaultAspects() } : {}) }
+  return JSON.stringify({
+    mode: saved.planningMode,
+    plan: buildPlanRequest(source, 0),
+    garment: saved.garmentIdentity || '',
+    garmentOutfit: saved.garmentOutfit || '',
+    targetLocked: !!saved.targetLocked,
+    target: saved.targetLocked ? saved.target : '',
+    series: snapshot?.series || [],
+  })
+}
+
+export async function restorePlanning() {
+  if (pendingPlanning) return refreshPlanning()
+  await nextTick()
+  const baseline = planSnapshot()
+  try {
+    const job = await api.getLatestStylistPlanning()
+    if (!job || pendingPlanning || baseline !== planSnapshot()) return
+    if (['failed', 'cancelled'].includes(job.status)) return
+    const request = JSON.parse(job.params)
+    if (!request?.client_state) return
+    const preserveCurrent = !!loadedPlanningSnapshot
+    const obsolete = preserveCurrent && planningSnapshotSignature(JSON.parse(planSnapshot())) !== planningSnapshotSignature(request.client_state)
+    if (!preserveCurrent && !applyPlanSnapshot(JSON.stringify(request.client_state))) return
+    await nextTick()
+    const index = request.mode === 'regenerate' ? series.value.findIndex((s, i) => (Number.isInteger(s.slot) ? s.slot : i) === request.index) : undefined
+    const pending = trackPlanning(job.id, request, index)
+    pending.obsolete = obsolete
+    await refreshPlanning()
+  } catch (e) {
+    error.value = errText(e)
+  }
+}
+
+export async function cancelPlanning() {
+  const pending = pendingPlanning
+  if (!pending?.id) return
+  try {
+    await api.cancelQueueJob(pending.id)
+    await refreshPlanning()
+  } catch (e) {
+    error.value = errText(e)
+  }
+}
+
+export function refreshPlanning() {
+  if (planningPoll) return planningPoll
+  const pending = pendingPlanning
+  if (!pending?.id) return Promise.resolve()
+  clearTimeout(planningTimer)
+  const poll = pollPlanning(pending).finally(() => {
+    if (planningPoll !== poll) return
+    planningPoll = null
+    if (pendingPlanning) planningTimer = setTimeout(refreshPlanning, PLANNING_POLL_MS)
+  })
+  planningPoll = poll
+  return poll
+}
+
+async function pollPlanning(pending) {
+  let completed = false
+  let fetched = false
+  try {
+    const job = await api.getQueueJobResult(pending.id)
+    fetched = true
+    if (!job || pendingPlanning !== pending) return
+    planningStatus.value = job.status
+    planningProgress.value = readPlanningProgress(job)
+    if (['failed', 'cancelled'].includes(job.status)) {
+      if (job.status === 'failed') error.value = job.error || t('stylist.auto_invalid')
+      stopPlanningTracking()
+      return
+    }
+    if (job.status !== 'completed') return
+    completed = true
+    if (!pending.installed && (pending.obsolete || inputRevision.value !== pending.revision)) {
+      error.value = t('stylist.auto_stale')
+      await persistPlanNow(planSnapshot())
+      if (pendingPlanning !== pending) return
+      await api.consumeStylistPlanning(pending.id)
+      if (pendingPlanning === pending) stopPlanningTracking()
+      return
+    }
+    if (!pending.installed) {
+      const result = JSON.parse(job.result).planning
+      if (!result || result.mode !== pending.request.mode) throw new Error(t('stylist.auto_invalid'))
+      if (result.mode === 'suggest') {
+        const suggestion = result.suggestion
+        if (!suggestion?.target || !Array.isArray(suggestion.series) || !suggestion.series.length) throw new Error(t('stylist.auto_invalid'))
+        checkPlanFrameCount(suggestion.series, pending.request.suggest.plan.frames)
+        useStylistPlan().installSuggestedPlan(suggestion)
+      } else if (result.mode === 'plan') {
+        checkPlanFrameCount(result.plan?.series, pending.request.plan.frames)
+        series.value = result.plan.series
+        form.shootConcept = null
+        warnings.value = result.plan.warnings || []
+        usedLLM.value = !!result.plan.used_llm
+        currentPlanName.value = ''
+        planEpoch.value++
+        view.value = 'plan'
+      } else {
+        const res = result.series
+        const next = res?.series || res
+        if (!Array.isArray(next?.shots) || !next.shots.length) throw new Error(t('stylist.auto_invalid'))
+        series.value = replaceSeries(series.value, pending.index, keepWear(series.value[pending.index], next))
+        warnings.value = res.warnings || []
+        usedLLM.value = !!res.used_llm
+        planEpoch.value++
+      }
+      pending.installed = true
+      pending.baseline = planSnapshot()
+    }
+    clearTimeout(planTimer)
+    do {
+      pending.baseline = planSnapshot()
+      await persistPlanNow(pending.baseline)
+      if (pendingPlanning !== pending) return
+    } while (pending.baseline !== planSnapshot())
+    await api.consumeStylistPlanning(pending.id)
+    if (pendingPlanning === pending) stopPlanningTracking()
+  } catch (e) {
+    if (pendingPlanning === pending) {
+      error.value = errText(e)
+      if (completed && !pending.installed) stopPlanningTracking()
+      else if (!fetched) {
+        try {
+          const latest = await api.getLatestStylistPlanning()
+          if (pendingPlanning === pending && latest?.id !== pending.id) stopPlanningTracking()
+        } catch (lookupError) {
+          console.warn('stylist planning recovery:', lookupError)
+        }
+      }
+    }
+  }
+}
+
 export function useStylistPlan() {
   const frameCount = computed(() => totalShots(series.value))
   const frameCountMismatch = computed(() => series.value.length > 0 && frameCount.value !== clampFrames(form.frames))
@@ -634,34 +833,14 @@ export function useStylistPlan() {
 
   async function suggestPlan() {
     if (planning.value || shooting.value || regenerating.value >= 0 || form.planningMode === 'manual') return
-    planning.value = true
     error.value = ''
     notice.value = ''
-    const revision = inputRevision.value
-    const sequence = ++suggestionSequence
-    try {
-      if (form.targetLocked && !form.target) throw new Error(t('stylist.auto_need_target'))
-      const source = form.planningMode === 'auto' ? { ...form, aspects: defaultAspects() } : form
-      const plan = buildPlanRequest(source)
-      const garmentOutfit = form.garment ? form.garmentOutfit : ''
-      if (sequence !== suggestionSequence || revision !== inputRevision.value) {
-        if (sequence === suggestionSequence) error.value = t('stylist.auto_stale')
-        return
-      }
-      const result = await api.stylistSuggest({ plan, target: form.targetLocked ? form.target : '', garment_outfit: garmentOutfit })
-      if (sequence !== suggestionSequence) return
-      if (revision !== inputRevision.value) {
-        error.value = t('stylist.auto_stale')
-        return
-      }
-      if (!result?.target || !Array.isArray(result.series) || !result.series.length) throw new Error(t('stylist.auto_invalid'))
-      checkPlanFrameCount(result.series, plan.frames)
-      installSuggestedPlan(result)
-    } catch (e) {
-      if (sequence === suggestionSequence) error.value = errText(e)
-    } finally {
-      if (sequence === suggestionSequence) planning.value = false
+    if (form.targetLocked && !form.target) {
+      error.value = t('stylist.auto_need_target')
+      return
     }
+    const source = form.planningMode === 'auto' ? { ...form, aspects: defaultAspects() } : form
+    return enqueuePlanning({ mode: 'suggest', suggest: { plan: buildPlanRequest(source), target: form.targetLocked ? form.target : '', garment_outfit: form.garment ? form.garmentOutfit : '' } })
   }
 
   function installSuggestedPlan(result) {
@@ -681,51 +860,14 @@ export function useStylistPlan() {
 
   async function makePlan() {
     if (form.planningMode !== 'manual') return suggestPlan()
-    if (planning.value || shooting.value) return
-    planning.value = true
-    error.value = ''
-    notice.value = ''
-    try {
-      const req = await withTranslatedCustom(buildPlanRequest(form))
-      if (!req) return
-      const res = await api.stylistPlan(req)
-      const nextSeries = res?.series || []
-      checkPlanFrameCount(nextSeries, req.frames)
-      series.value = nextSeries
-      form.shootConcept = null
-      planEpoch.value++
-      currentPlanName.value = ''
-      warnings.value = res?.warnings || []
-      usedLLM.value = !!res?.used_llm
-      view.value = 'plan'
-    } catch (e) {
-      error.value = errText(e)
-    } finally {
-      planning.value = false
-    }
+    if (planning.value || shooting.value || regenerating.value >= 0) return
+    return enqueuePlanning({ mode: 'plan', plan: buildPlanRequest(form) })
   }
 
   async function regenerate(index) {
-    if (series.value[index]?.direction) return
-    if (regenerating.value >= 0 || shooting.value || planning.value) return
-    regenerating.value = index
-    error.value = ''
-    try {
-      const req = await withTranslatedCustom(regenerateRequest(form, series.value, index))
-      if (!req) return
-      const slot = series.value[index]?.slot
-      const res = await api.stylistRegenerateSeries(req, Number.isInteger(slot) ? slot : index)
-      if (res?.series) {
-        series.value = replaceSeries(series.value, index, keepWear(series.value[index], res.series))
-        planEpoch.value++
-      }
-      warnings.value = res?.warnings || []
-      usedLLM.value = !!res?.used_llm
-    } catch (e) {
-      error.value = errText(e)
-    } finally {
-      regenerating.value = -1
-    }
+    if (series.value[index]?.direction || regenerating.value >= 0 || shooting.value || planning.value) return
+    const slot = series.value[index]?.slot
+    return enqueuePlanning({ mode: 'regenerate', plan: regenerateRequest(form, series.value, index), index: Number.isInteger(slot) ? slot : index }, index)
   }
 
   function deleteSeries(index) {
@@ -849,7 +991,7 @@ export function useStylistPlan() {
   }
 
   return {
-    savePreset, planEpoch, appliedSelectionCurrent, invalidateSelection, suggestPlan,
+    planningStatus, planningProgress, planningJobId, cancelPlanning, refreshPlanning, restorePlanning, savePreset, planEpoch, appliedSelectionCurrent, invalidateSelection, suggestPlan, installSuggestedPlan, translateDirty,
     form, series, warnings, usedLLM, planning, regenerating, shooting, translating, error, notice, jobIds, frames, view,
     frameCount, frameCountMismatch, outfitLocked, refreshFrames,
     makePlan, regenerate, deleteSeries, deleteShot, updateSeries, shoot,

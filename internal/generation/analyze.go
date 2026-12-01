@@ -315,9 +315,14 @@ func (s *Service) GenerateFromImage(params GenerateFromImageParams) (*GenerateIm
 		if err != nil {
 			return nil, err
 		}
+		if config.ModelMatchesCSV(p.ModelName, "moss") {
+			if err := s.requireMossEditLora(); err != nil {
+				return nil, err
+			}
+		}
 		params.PreserveIdentity = true
 	}
-	if params.PreserveIdentity && !isPostReferenceModel(p.ModelName) {
+	if params.PreserveIdentity && !isPostReferenceModel(p.ModelName) && !(params.Editor != nil && config.ModelMatchesCSV(p.ModelName, "moss")) {
 		return nil, fmt.Errorf("preserve identity requires a FLUX.2 Klein, FLUX.3 Klein or Qwen Image model, got %q", p.ModelName)
 	}
 
@@ -483,7 +488,8 @@ func (s *Service) fromImageWorkSize(p *preset.Preset, params GenerateFromImagePa
 		sz.w, sz.h = s.fitImageToResolution(srcW, srcH, params.ResolutionID)
 	}
 	qwenRef := params.PreserveIdentity && config.IsQwenImage(p.ModelName)
-	if !config.IsFlux2Klein(p.ModelName) && !qwenRef && !(params.PreserveIdentity && isPostReferenceModel(p.ModelName)) {
+	mossEditRef := params.PreserveIdentity && params.Editor != nil && config.ModelMatchesCSV(p.ModelName, "moss")
+	if !config.IsFlux2Klein(p.ModelName) && !qwenRef && !mossEditRef && !(params.PreserveIdentity && isPostReferenceModel(p.ModelName)) {
 		return sz
 	}
 	if params.ResolutionID == nil || *params.ResolutionID <= 0 {
@@ -512,6 +518,9 @@ func (s *Service) fromImageImg2Img(p *preset.Preset, params GenerateFromImagePar
 	refSpec := spec
 	if params.PreserveIdentity {
 		refSpec = withReference(spec)
+		if params.Editor != nil && config.ModelMatchesCSV(p.ModelName, "moss") {
+			refSpec = withEditReference(spec)
+		}
 	}
 	rawW, rawH := src.size()
 	sz := s.fromImageWorkSize(p, params, rawW, rawH)

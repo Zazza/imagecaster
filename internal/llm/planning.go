@@ -2,6 +2,7 @@ package llm
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,9 +16,14 @@ const PlanningContextTokens = 8192
 const planningMaxThreads = 4
 const planningKeepAlive = 30 * time.Second
 
-type planningClient struct{ *Client }
+type planningClient struct {
+	*Client
+	ctx context.Context
+}
 
-func ForPlanning(service Service) Service {
+func ForPlanning(service Service) Service { return ForPlanningContext(context.Background(), service) }
+
+func ForPlanningContext(ctx context.Context, service Service) Service {
 	c, ok := service.(*Client)
 	if !ok || c == nil {
 		return service
@@ -25,7 +31,7 @@ func ForPlanning(service Service) Service {
 	c.mu.RLock()
 	clone := &Client{baseURL: c.baseURL, cfgSource: c.cfgSource, httpClient: c.httpClient}
 	c.mu.RUnlock()
-	return &planningClient{clone}
+	return &planningClient{Client: clone, ctx: ctx}
 }
 
 func (c *planningClient) Chat(model, system, user string, temperature float64, maxTokens int) (string, error) {
@@ -50,7 +56,7 @@ func (c *planningClient) Chat(model, system, user string, temperature float64, m
 	if err != nil {
 		return "", fmt.Errorf("planning request: %w", err)
 	}
-	request, err := http.NewRequest(http.MethodPost, base+"/api/chat", bytes.NewReader(body))
+	request, err := http.NewRequestWithContext(c.ctx, http.MethodPost, base+"/api/chat", bytes.NewReader(body))
 	if err != nil {
 		return "", fmt.Errorf("planning request: %w", err)
 	}

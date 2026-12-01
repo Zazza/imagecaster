@@ -65,7 +65,13 @@ func TestSuggestRecoveryReplacesWholeInvalidShotAndPreservesNeighbors(t *testing
 			require.Len(t, input.Existing, 2)
 			assert.Equal(t, before["prompt"], input.Existing[0].Prompt)
 			assert.Equal(t, after["prompt"], input.Existing[1].Prompt)
-			assert.NotContains(t, chat.calls[1].user, "Rejected original pose")
+			var feedback struct {
+				Feedback *suggestShotFeedback `json:"repair_feedback"`
+			}
+			require.NoError(t, json.Unmarshal([]byte(chat.calls[1].user), &feedback))
+			require.NotNil(t, feedback.Feedback)
+			assert.Equal(t, "Rejected original pose", feedback.Feedback.RejectedShot.Pose)
+			assert.NotContains(t, recoveryJSON(t, input.Existing), "Rejected original pose")
 			assertContextBudget(t, chat.calls[1])
 		})
 	}
@@ -91,7 +97,15 @@ func TestSuggestRecoveryRetriesInvalidReplyWithinSlotBudget(t *testing.T) {
 			assert.Equal(t, "Pose 1", got.Series[0].Shots[0].Pose)
 			assert.NotEmpty(t, got.Warnings)
 			for _, call := range chat.calls[1:] {
-				assert.NotContains(t, call.user, "close-up of the coat collar")
+				var input struct {
+					Existing []Shot               `json:"existing_shots"`
+					Feedback *suggestShotFeedback `json:"repair_feedback"`
+				}
+				require.NoError(t, json.Unmarshal([]byte(call.user), &input))
+				assert.NotContains(t, recoveryJSON(t, input.Existing), "close-up of the coat collar")
+				if input.Feedback != nil {
+					assert.Equal(t, "close-up of the coat collar", input.Feedback.RejectedShot.Prompt)
+				}
 			}
 		})
 	}

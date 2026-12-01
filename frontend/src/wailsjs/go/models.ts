@@ -212,17 +212,17 @@ export namespace generation {
 	export class PostEditorParams {
 	    model: string;
 	    loras: preset.LoRAEntry[];
-
+	
 	    static createFrom(source: any = {}) {
 	        return new PostEditorParams(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.model = source["model"];
 	        this.loras = this.convertValues(source["loras"], preset.LoRAEntry);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -241,7 +241,6 @@ export namespace generation {
 		    return a;
 		}
 	}
-
 	export class ApplyLookParams {
 	    change_scene?: boolean;
 	    editor?: PostEditorParams;
@@ -249,11 +248,11 @@ export namespace generation {
 	    text: string;
 	    strength: number;
 	    seed?: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new ApplyLookParams(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.change_scene = source["change_scene"];
@@ -263,7 +262,7 @@ export namespace generation {
 	        this.strength = source["strength"];
 	        this.seed = source["seed"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -362,11 +361,11 @@ export namespace generation {
 	    resolution_id?: number;
 	    seed?: number;
 	    model?: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new EditImageParams(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.editor = this.convertValues(source["editor"], PostEditorParams);
@@ -381,7 +380,7 @@ export namespace generation {
 	        this.seed = source["seed"];
 	        this.model = source["model"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -430,6 +429,8 @@ export namespace generation {
 	    idea_negative?: string;
 	    person?: PersonOverride;
 	    scene_prompt?: string;
+	    width?: number;
+	    height?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new GenerateCompoundImageParams(source);
@@ -448,6 +449,8 @@ export namespace generation {
 	        this.idea_negative = source["idea_negative"];
 	        this.person = this.convertValues(source["person"], PersonOverride);
 	        this.scene_prompt = source["scene_prompt"];
+	        this.width = source["width"];
+	        this.height = source["height"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -531,11 +534,11 @@ export namespace generation {
 	    mask_base64?: string;
 	    mask_strict?: boolean;
 	    keep_color?: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new GenerateFromImageParams(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.editor = this.convertValues(source["editor"], PostEditorParams);
@@ -557,7 +560,7 @@ export namespace generation {
 	        this.mask_strict = source["mask_strict"];
 	        this.keep_color = source["keep_color"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -718,11 +721,11 @@ export namespace generation {
 	    replacement: string;
 	    object: string;
 	    seed?: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new ObjectEditParams(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.editor = this.convertValues(source["editor"], PostEditorParams);
@@ -733,7 +736,7 @@ export namespace generation {
 	        this.object = source["object"];
 	        this.seed = source["seed"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -755,17 +758,18 @@ export namespace generation {
 	
 	
 	
+	
 	export class RepairParams {
 	    editor?: PostEditorParams;
 	    image_base64: string;
 	    mask_base64: string;
 	    strength: number;
 	    seed?: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new RepairParams(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.editor = this.convertValues(source["editor"], PostEditorParams);
@@ -774,7 +778,7 @@ export namespace generation {
 	        this.strength = source["strength"];
 	        this.seed = source["seed"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -792,6 +796,24 @@ export namespace generation {
 		    }
 		    return a;
 		}
+	}
+	export class SourcePosePlanParams {
+	    image_base64: string;
+	    wish: string;
+	    count: number;
+	    locale: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SourcePosePlanParams(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.image_base64 = source["image_base64"];
+	        this.wish = source["wish"];
+	        this.count = source["count"];
+	        this.locale = source["locale"];
+	    }
 	}
 	export class UpscaleImageParams {
 	    image_base64: string;
@@ -1126,33 +1148,16 @@ export namespace logger {
 }
 
 export namespace main {
-	export class StylistRestoreDetailsParams {
-	    job_id: number;
-	    stage: string;
-	    mask_base64: string;
-	    aligned: boolean;
-
-	    static createFrom(source: any = {}) {
-	        return new StylistRestoreDetailsParams(source);
-	    }
-
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.job_id = source["job_id"];
-	        this.stage = source["stage"];
-	        this.mask_base64 = source["mask_base64"];
-	        this.aligned = source["aligned"];
-	    }
-	}
+	
 	export class ObjectMaskStatus {
 	    ready: boolean;
 	    encoder_url: string;
 	    decoder_url: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new ObjectMaskStatus(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.ready = source["ready"];
@@ -1160,7 +1165,6 @@ export namespace main {
 	        this.decoder_url = source["decoder_url"];
 	    }
 	}
-	
 	export class PostBody {
 	    points: bodyshape.Point[];
 	    skip?: string;
@@ -1229,22 +1233,204 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class StylistCollectionItem {
+	    id: number;
+	    plan: stylist.SuggestResult;
+	    job_ids?: number[];
+	
+	    static createFrom(source: any = {}) {
+	        return new StylistCollectionItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.plan = this.convertValues(source["plan"], stylist.SuggestResult);
+	        this.job_ids = source["job_ids"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class StylistShootRequest {
+	    face_pass?: boolean;
+	    face_restore_blend?: number;
+	    person: string;
+	    appearance: string;
+	    garment: string;
+	    garment_outfit: string;
+	    series: stylist.Series[];
+	    face_swap: boolean;
+	    seed?: number;
+	    base?: string;
+	    pipeline?: number;
+	    preset?: number;
+	    overrides?: generation.PresetOverrides;
+	    size?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new StylistShootRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.face_pass = source["face_pass"];
+	        this.face_restore_blend = source["face_restore_blend"];
+	        this.person = source["person"];
+	        this.appearance = source["appearance"];
+	        this.garment = source["garment"];
+	        this.garment_outfit = source["garment_outfit"];
+	        this.series = this.convertValues(source["series"], stylist.Series);
+	        this.face_swap = source["face_swap"];
+	        this.seed = source["seed"];
+	        this.base = source["base"];
+	        this.pipeline = source["pipeline"];
+	        this.preset = source["preset"];
+	        this.overrides = this.convertValues(source["overrides"], generation.PresetOverrides);
+	        this.size = source["size"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class StylistCollectionRequest {
+	    request_id: string;
+	    count: number;
+	    suggest: stylist.SuggestRequest;
+	    shoot: StylistShootRequest;
+	    session_id?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new StylistCollectionRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.request_id = source["request_id"];
+	        this.count = source["count"];
+	        this.suggest = this.convertValues(source["suggest"], stylist.SuggestRequest);
+	        this.shoot = this.convertValues(source["shoot"], StylistShootRequest);
+	        this.session_id = source["session_id"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class StylistCollection {
+	    planning_job_id?: number;
+	    revision: number;
+	    status: string;
+	    count: number;
+	    request: StylistCollectionRequest;
+	    items: StylistCollectionItem[];
+	    error: string;
+	    launch_ids?: number[];
+	    pending_item_id?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new StylistCollection(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.planning_job_id = source["planning_job_id"];
+	        this.revision = source["revision"];
+	        this.status = source["status"];
+	        this.count = source["count"];
+	        this.request = this.convertValues(source["request"], StylistCollectionRequest);
+	        this.items = this.convertValues(source["items"], StylistCollectionItem);
+	        this.error = source["error"];
+	        this.launch_ids = source["launch_ids"];
+	        this.pending_item_id = source["pending_item_id"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
 	export class StylistEditParams {
+	    restore_mask_base64?: string;
+	    restore_stage?: string;
+	    restore_aligned?: boolean;
 	    job_id: number;
 	    instruction: string;
 	    editor?: generation.PostEditorParams;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new StylistEditParams(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.restore_mask_base64 = source["restore_mask_base64"];
+	        this.restore_stage = source["restore_stage"];
+	        this.restore_aligned = source["restore_aligned"];
 	        this.job_id = source["job_id"];
 	        this.instruction = source["instruction"];
 	        this.editor = this.convertValues(source["editor"], generation.PostEditorParams);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -1325,6 +1511,64 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class StylistPlanningRequest {
+	    client_state?: number[];
+	    mode: string;
+	    plan: stylist.PlanRequest;
+	    suggest: stylist.SuggestRequest;
+	    index: number;
+	    collection_request_id?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new StylistPlanningRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.client_state = source["client_state"];
+	        this.mode = source["mode"];
+	        this.plan = this.convertValues(source["plan"], stylist.PlanRequest);
+	        this.suggest = this.convertValues(source["suggest"], stylist.SuggestRequest);
+	        this.index = source["index"];
+	        this.collection_request_id = source["collection_request_id"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class StylistRestoreDetailsParams {
+	    job_id: number;
+	    stage: string;
+	    mask_base64: string;
+	    aligned: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new StylistRestoreDetailsParams(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.job_id = source["job_id"];
+	        this.stage = source["stage"];
+	        this.mask_base64 = source["mask_base64"];
+	        this.aligned = source["aligned"];
+	    }
+	}
 	export class StylistSeriesResult {
 	    series: stylist.Series;
 	    warnings: string[];
@@ -1359,42 +1603,27 @@ export namespace main {
 		    return a;
 		}
 	}
-	export class StylistShootRequest {
-	    face_pass?: boolean;
-	    face_restore_blend?: number;
-	    person: string;
-	    appearance: string;
-	    garment: string;
-	    garment_outfit: string;
-	    series: stylist.Series[];
-	    face_swap: boolean;
-	    seed?: number;
+	
+	export class StylistSourceShootRequest {
+	    person?: string;
 	    base?: string;
-	    pipeline?: number;
-	    preset?: number;
-	    overrides?: generation.PresetOverrides;
-	    size?: string;
+	    face_swap?: boolean;
+	    image_base64: string;
+	    instructions: string[];
+	    editor?: generation.PostEditorParams;
 	
 	    static createFrom(source: any = {}) {
-	        return new StylistShootRequest(source);
+	        return new StylistSourceShootRequest(source);
 	    }
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.face_pass = source["face_pass"];
-	        this.face_restore_blend = source["face_restore_blend"];
 	        this.person = source["person"];
-	        this.appearance = source["appearance"];
-	        this.garment = source["garment"];
-	        this.garment_outfit = source["garment_outfit"];
-	        this.series = this.convertValues(source["series"], stylist.Series);
-	        this.face_swap = source["face_swap"];
-	        this.seed = source["seed"];
 	        this.base = source["base"];
-	        this.pipeline = source["pipeline"];
-	        this.preset = source["preset"];
-	        this.overrides = this.convertValues(source["overrides"], generation.PresetOverrides);
-	        this.size = source["size"];
+	        this.face_swap = source["face_swap"];
+	        this.image_base64 = source["image_base64"];
+	        this.instructions = source["instructions"];
+	        this.editor = this.convertValues(source["editor"], generation.PostEditorParams);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1415,31 +1644,126 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class StylistSourceShootResult {
+	    job_ids: number[];
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new StylistSourceShootResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.job_ids = source["job_ids"];
+	        this.error = source["error"];
+	    }
+	}
+
+}
+
+export namespace people {
+	
+	export class SetAddRequest {
+	    path: string;
+	    key: string;
+	    face_index?: number;
+	    confirm: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new SetAddRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.key = source["key"];
+	        this.face_index = source["face_index"];
+	        this.confirm = source["confirm"];
+	    }
+	}
+	export class SetFace {
+	    box: number[];
+	    similarity?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SetFace(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.box = source["box"];
+	        this.similarity = source["similarity"];
+	    }
+	}
+	export class SetAddResult {
+	    photo?: preset.PersonPhoto;
+	    warnings?: string[];
+	    pick_face?: boolean;
+	    confirm?: string;
+	    faces?: SetFace[];
+	    preview?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SetAddResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.photo = this.convertValues(source["photo"], preset.PersonPhoto);
+	        this.warnings = source["warnings"];
+	        this.pick_face = source["pick_face"];
+	        this.confirm = source["confirm"];
+	        this.faces = this.convertValues(source["faces"], SetFace);
+	        this.preview = source["preview"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class SetSummary {
+	    key: string;
+	    count: number;
+	    front: number;
+	    half: number;
+	    profile: number;
+	    last_added: string;
+	    added: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new SetSummary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.count = source["count"];
+	        this.front = source["front"];
+	        this.half = source["half"];
+	        this.profile = source["profile"];
+	        this.last_added = source["last_added"];
+	        this.added = source["added"];
+	    }
+	}
 
 }
 
 export namespace preset {
-
-	export class StylistPlan {
-	    id: number;
-	    name: string;
-	    plan: string;
-	    created_at: string;
-	    updated_at: string;
-
-	    static createFrom(source: any = {}) {
-	        return new StylistPlan(source);
-	    }
-
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.id = source["id"];
-	        this.name = source["name"];
-	        this.plan = source["plan"];
-	        this.created_at = source["created_at"];
-	        this.updated_at = source["updated_at"];
-	    }
-	}
 	
 	export class Preset {
 	    id: number;
@@ -1910,6 +2234,36 @@ export namespace preset {
 	        this.trigger = source["trigger"];
 	    }
 	}
+	export class PersonPhoto {
+	    id: number;
+	    person_key: string;
+	    file_name: string;
+	    source_name: string;
+	    width: number;
+	    height: number;
+	    face_height: number;
+	    yaw: number;
+	    sharpness: number;
+	    added_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new PersonPhoto(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.person_key = source["person_key"];
+	        this.file_name = source["file_name"];
+	        this.source_name = source["source_name"];
+	        this.width = source["width"];
+	        this.height = source["height"];
+	        this.face_height = source["face_height"];
+	        this.yaw = source["yaw"];
+	        this.sharpness = source["sharpness"];
+	        this.added_at = source["added_at"];
+	    }
+	}
 	export class PostRecipe {
 	    id: number;
 	    name: string;
@@ -2104,6 +2458,27 @@ export namespace preset {
 		    }
 		    return a;
 		}
+	}
+	
+	export class StylistPlan {
+	    id: number;
+	    name: string;
+	    plan: string;
+	    created_at: string;
+	    updated_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new StylistPlan(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.plan = source["plan"];
+	        this.created_at = source["created_at"];
+	        this.updated_at = source["updated_at"];
+	    }
 	}
 
 }
@@ -2636,6 +3011,7 @@ export namespace serverclient {
 	    created_at?: any;
 	    mode?: string;
 	    rounds: number;
+	    // Go type: time
 	    photos_at?: any;
 	    previous: boolean;
 	
@@ -3018,17 +3394,17 @@ export namespace settings {
 }
 
 export namespace stylist {
-
+	
 	export class AspectChoice {
 	    mode: string;
 	    ids: string[];
 	    text?: string;
 	    text_ru?: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new AspectChoice(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.mode = source["mode"];
@@ -3046,11 +3422,11 @@ export namespace stylist {
 	    user?: boolean;
 	    male?: boolean;
 	    place: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Background(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
@@ -3073,11 +3449,11 @@ export namespace stylist {
 	    orientation: string;
 	    prompt_ru?: string;
 	    user?: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Pose(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
@@ -3099,11 +3475,11 @@ export namespace stylist {
 	    prompt_ru?: string;
 	    user?: boolean;
 	    male?: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Item(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
@@ -3118,11 +3494,11 @@ export namespace stylist {
 	export class Theme {
 	    id: string;
 	    name: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Theme(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
@@ -3137,11 +3513,11 @@ export namespace stylist {
 	    makeup: Item[];
 	    background: Background[];
 	    pose: Pose[];
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Base(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.version = source["version"];
@@ -3152,7 +3528,7 @@ export namespace stylist {
 	        this.background = this.convertValues(source["background"], Background);
 	        this.pose = this.convertValues(source["pose"], Pose);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -3171,7 +3547,7 @@ export namespace stylist {
 		    return a;
 		}
 	}
-
+	
 	export class PlanRequest {
 	    person: string;
 	    gender: string;
@@ -3182,11 +3558,12 @@ export namespace stylist {
 	    garment: boolean;
 	    seed: number;
 	    locale?: string;
-
+	    shots?: number;
+	
 	    static createFrom(source: any = {}) {
 	        return new PlanRequest(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.person = source["person"];
@@ -3198,8 +3575,9 @@ export namespace stylist {
 	        this.garment = source["garment"];
 	        this.seed = source["seed"];
 	        this.locale = source["locale"];
+	        this.shots = source["shots"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -3218,7 +3596,7 @@ export namespace stylist {
 		    return a;
 		}
 	}
-
+	
 	export class Shot {
 	    pose: string;
 	    prompt: string;
@@ -3226,11 +3604,11 @@ export namespace stylist {
 	    landscape: boolean;
 	    framing?: string;
 	    wear?: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Shot(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.pose = source["pose"];
@@ -3255,11 +3633,12 @@ export namespace stylist {
 	    background_ru?: string;
 	    ru_ai?: string[];
 	    shots: Shot[];
-
+	    slot: number;
+	
 	    static createFrom(source: any = {}) {
 	        return new Series(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.direction = source["direction"];
@@ -3275,8 +3654,9 @@ export namespace stylist {
 	        this.background_ru = source["background_ru"];
 	        this.ru_ai = source["ru_ai"];
 	        this.shots = this.convertValues(source["shots"], Shot);
+	        this.slot = source["slot"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -3295,8 +3675,122 @@ export namespace stylist {
 		    return a;
 		}
 	}
-
-
+	export class ShootOption {
+	    profile?: string;
+	    model?: string;
+	    model_description?: string;
+	    category?: string;
+	    id: string;
+	    name: string;
+	    description: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ShootOption(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.profile = source["profile"];
+	        this.model = source["model"];
+	        this.model_description = source["model_description"];
+	        this.category = source["category"];
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.description = source["description"];
+	    }
+	}
+	
+	export class SuggestRequest {
+	    previous_concepts?: string[];
+	    plan: PlanRequest;
+	    target?: string;
+	    garment_outfit?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SuggestRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.previous_concepts = source["previous_concepts"];
+	        this.plan = this.convertValues(source["plan"], PlanRequest);
+	        this.target = source["target"];
+	        this.garment_outfit = source["garment_outfit"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class SuggestResult {
+	    target_name: string;
+	    target_model: string;
+	    target_reason: string;
+	    target_reason_ru?: string;
+	    concept: string;
+	    concept_ru?: string;
+	    light_ru?: string;
+	    focus_ru?: string;
+	    light: string;
+	    focus: string;
+	    target: string;
+	    series: Series[];
+	    warnings: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new SuggestResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.target_name = source["target_name"];
+	        this.target_model = source["target_model"];
+	        this.target_reason = source["target_reason"];
+	        this.target_reason_ru = source["target_reason_ru"];
+	        this.concept = source["concept"];
+	        this.concept_ru = source["concept_ru"];
+	        this.light_ru = source["light_ru"];
+	        this.focus_ru = source["focus_ru"];
+	        this.light = source["light"];
+	        this.focus = source["focus"];
+	        this.target = source["target"];
+	        this.series = this.convertValues(source["series"], Series);
+	        this.warnings = source["warnings"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class UserPreset {
 	    id: number;
 	    aspect: string;
@@ -3307,11 +3801,11 @@ export namespace stylist {
 	    framing: string;
 	    places: string[];
 	    orientation: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new UserPreset(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
@@ -3326,126 +3820,10 @@ export namespace stylist {
 	    }
 	}
 
-	export class ShootOption {
-	    profile?: string;
-	    model?: string;
-	    model_description?: string;
-	    category?: string;
-	    id: string;
-	    name: string;
-	    description: string;
-
-	    static createFrom(source: any = {}) {
-	        return new ShootOption(source);
-	    }
-
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.profile = source["profile"];
-	        this.model = source["model"];
-	        this.model_description = source["model_description"];
-	        this.category = source["category"];
-	        this.id = source["id"];
-	        this.name = source["name"];
-	        this.description = source["description"];
-	    }
-	}
-
-	export class SuggestRequest {
-	    plan: PlanRequest;
-	    target?: string;
-	    garment_outfit?: string;
-
-	    static createFrom(source: any = {}) {
-	        return new SuggestRequest(source);
-	    }
-
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.plan = this.convertValues(source["plan"], PlanRequest);
-	        this.target = source["target"];
-	        this.garment_outfit = source["garment_outfit"];
-	    }
-
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-
-	export class SuggestResult {
-	    target_name: string;
-	    target_model: string;
-	    target_reason: string;
-	    target_reason_ru?: string;
-	    concept: string;
-	    concept_ru?: string;
-	    light: string;
-	    light_ru?: string;
-	    focus: string;
-	    focus_ru?: string;
-	    target: string;
-	    series: Series[];
-	    warnings: string[];
-
-	    static createFrom(source: any = {}) {
-	        return new SuggestResult(source);
-	    }
-
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.target_name = source["target_name"];
-	        this.target_model = source["target_model"];
-	        this.target_reason = source["target_reason"];
-	        this.target_reason_ru = source["target_reason_ru"];
-	        this.concept = source["concept"];
-	        this.concept_ru = source["concept_ru"];
-	        this.light = source["light"];
-	        this.light_ru = source["light_ru"];
-	        this.focus = source["focus"];
-	        this.focus_ru = source["focus_ru"];
-	        this.target = source["target"];
-	        this.series = this.convertValues(source["series"], Series);
-	        this.warnings = source["warnings"];
-	    }
-
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-
 }
 
-
 export namespace stylisttrace {
-
+	
 	export class StorageStats {
 	    path: string;
 	    exists: boolean;
@@ -3453,11 +3831,11 @@ export namespace stylisttrace {
 	    frames: number;
 	    active: number;
 	    orphans: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new StorageStats(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.path = source["path"];
@@ -3470,3 +3848,4 @@ export namespace stylisttrace {
 	}
 
 }
+

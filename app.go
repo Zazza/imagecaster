@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -58,16 +59,18 @@ type App struct {
 	dataDir      string
 	serverClient *serverclient.Client
 
-	kidsMgr     *kids.Manager
-	sessions    *session.Service
-	settingsSvc *settings.Service
-	ieSvc       *importexport.Service
-	gen         *generation.Service
-	queueSvc    *queue.Service
-	batch       *batch.Store
-	preview     *postpreview.Service
-	objectMask  *objectmask.Store
-	emitter     appEmitter
+	kidsMgr        *kids.Manager
+	sessions       *session.Service
+	settingsSvc    *settings.Service
+	ieSvc          *importexport.Service
+	gen            *generation.Service
+	queueSvc       *queue.Service
+	batch          *batch.Store
+	preview        *postpreview.Service
+	objectMask     *objectmask.Store
+	emitter        appEmitter
+	collectionOnce sync.Once
+	collection     *stylistCollectionService
 }
 
 func (a *App) saveWithDialog(defaultFilename string, data []byte) (string, error) {
@@ -112,6 +115,7 @@ func NewApp(presets *preset.DB, llmClient llm.Service, sdClient sd.Service, srvC
 	scoper, _ := sdClient.(sd.QueueScoper)
 	queueProc := queue.NewProcessor(a.gen, scoper, queueStore, a.dataDir, &a.emitter)
 	a.queueSvc = queue.NewService(queueStore, queueProc, &a.emitter)
+	a.queueSvc.Handle(queue.JobStylistPlan, a.stylistPlanningHandler())
 	a.queueSvc.Handle(queue.JobStylistFrame, stylistFrameHandler(a.sessions, cfg, presets))
 	a.queueSvc.Handle(queue.JobRetouch, retouchHandler(a.sessions, cfg))
 	a.queueSvc.Handle(queue.JobPostSave, postSaveHandler(a.ieSvc, cfg))
@@ -156,6 +160,11 @@ func (a *App) startup(ctx context.Context) {
 }
 
 func (a *App) shutdown(ctx context.Context) {
+	if collection, err := a.collectionService(); err == nil && !collection.queued {
+		if _, err := collection.Pause(); err != nil {
+			a.log.Warn("stylist: pause collection: %s", err)
+		}
+	}
 	a.queueSvc.Stop(queueStopTimeout)
 }
 

@@ -22,6 +22,7 @@ const jobColumns = `id, type, status, params, progress, progress_detail, result,
 const panelColumns = `id, type, status, progress, progress_detail, error, source, created_at, started_at, completed_at, retry_count, max_retries, next_retry_at`
 
 const activeSessionSQL = `(SELECT session_id FROM session_active WHERE id = 1)`
+const collectionDraftSettingKey = "stylist_collection_draft"
 
 const stripImageParams = `CASE WHEN json_valid(params) THEN json_remove(params, '$.image_base64', '$.mask_base64', '$.reference_image_base64', '$.garment_base64') ELSE params END`
 
@@ -153,12 +154,14 @@ func (s *Store) UpdateCompleted(id int64, result string) error {
 
 func (s *Store) CancelActive(id int64) error {
 	_, err := s.db.Exec(`UPDATE job_queue SET
-		status = CASE WHEN status = ? THEN ? ELSE ? END,
-		error = CASE WHEN status = ? THEN '' ELSE ? END,
-		params = CASE WHEN status = ? THEN `+stripImageParams+` ELSE params END,
+		status = CASE WHEN status IN (?, ?) THEN ? ELSE ? END,
+		error = CASE WHEN status IN (?, ?) THEN '' ELSE ? END,
+		params = CASE WHEN status IN (?, ?) THEN `+stripImageParams+` ELSE params END,
 		completed_at = CURRENT_TIMESTAMP
-		WHERE id = ? AND status IN (?, ?)`, StatusPending, StatusCancelled, StatusFailed,
-		StatusPending, "cancelled by user", StatusPending, id, StatusPending, StatusRunning)
+		WHERE id = ? AND (status IN (?, ?) OR (status = ? AND type = ?))`,
+		StatusPending, StatusPaused, StatusCancelled, StatusFailed,
+		StatusPending, StatusPaused, "cancelled by user", StatusPending, StatusPaused,
+		id, StatusPending, StatusRunning, StatusPaused, JobStylistPlan)
 	return err
 }
 
@@ -375,7 +378,17 @@ func (s *Store) HasPausedJobs() (bool, error) {
 }
 
 func (s *Store) ClearCompleted() error {
-	_, err := s.db.Exec(`DELETE FROM job_queue WHERE status IN ('completed', 'cancelled')`)
+	_, err := s.db.Exec(`DELETE FROM job_queue
+		WHERE status IN ('completed', 'cancelled')
+		AND NOT (type = 'stylist_plan' AND source = 'stylist_planning')
+		AND NOT (type = ? AND id IN (
+			SELECT ref.value FROM settings AS st,
+			json_each(CASE WHEN json_valid(st.value) THEN st.value ELSE '{}' END, '$.items') AS item,
+			json_each(CASE WHEN item.type = 'object' THEN item.value ELSE '{}' END, '$.job_ids') AS ref
+			WHERE st.key = ? AND ref.type = 'integer'
+			AND json_type(CASE WHEN json_valid(st.value) THEN st.value ELSE '{}' END, '$.items') = 'array'
+			AND json_type(CASE WHEN item.type = 'object' THEN item.value ELSE '{}' END, '$.job_ids') = 'array'
+		))`, JobStylistFrame, collectionDraftSettingKey)
 	return err
 }
 
@@ -400,4 +413,30 @@ func IsRetryableError(err error) bool {
 		strings.Contains(msg, "no such host") ||
 		strings.Contains(msg, "network is unreachable") ||
 		strings.Contains(msg, "cannot assign requested address")
+}
+
+func (s *Store) LatestPlanning(source string) (*Job, error) {
+	var id int64
+	err := s.db.QueryRow("SELECT id FROM job_queue WHERE type = ? AND source = ? ORDER BY id DESC LIMIT 1", JobStylistPlan, source).Scan(&id)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.Get(id)
+}
+func (s *Store) ConsumePlanning(id int64, source string) error {
+	result, err := s.db.Exec("DELETE FROM job_queue WHERE id = ? AND type = ? AND source = ? AND status = ?", id, JobStylistPlan, source, StatusCompleted)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return fmt.Errorf("завершённый план не найден")
+	}
+	return nil
 }

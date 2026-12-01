@@ -188,7 +188,10 @@ func TestSuggestRejectsIndivisibleOversizedConstraintBeforeAI(t *testing.T) {
 	before, err := json.Marshal(req)
 	require.NoError(t, err)
 	chat := &contextRecordingChat{reply: autoTestReply(t, nil)}
-	got, err := Suggest(chat, "planner", req, mustBase(t), autoTestOptions())
+	options := autoTestOptions()
+	const indivisibleProfileLength = 4000
+	options[0].Description = strings.Repeat("p", indivisibleProfileLength) + "FULL SELECTED PROFILE TAIL"
+	got, err := Suggest(chat, "planner", req, mustBase(t), options)
 	assert.Error(t, err)
 	assert.Nil(t, got)
 	assert.Empty(t, chat.calls, "oversized source must not be silently truncated or sent")

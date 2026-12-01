@@ -30,6 +30,7 @@ import FinishPanel from './post/FinishPanel.vue'
 import ExportPanel from './post/ExportPanel.vue'
 import RecipesPanel from './post/RecipesPanel.vue'
 
+const openSection = ref('effect')
 const postEditor = providePostEditor()
 const postEditorReady = postEditor.ready
 const postEditorError = postEditor.error
@@ -42,7 +43,6 @@ const props = defineProps({
 
 const emit = defineEmits(['clear-initial-image'])
 
-const openSection = ref('effect')
 const settingsSectionRef = ref(null)
 const editSectionRef = ref(null)
 const remixSectionRef = ref(null)

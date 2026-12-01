@@ -450,6 +450,9 @@ func (s *Service) ApplyPostLook(params ApplyLookParams) (*GenerateImageResult, e
 	if err != nil {
 		return nil, err
 	}
+	if err := s.requirePostEditorLoras(prof); err != nil {
+		return nil, err
+	}
 	imageBase64, text, strength, seed := params.ImageBase64, params.Text, params.Strength, params.Seed
 	text, err = validateLookParams(imageBase64, text)
 	if err != nil {
@@ -507,12 +510,12 @@ func (s *Service) ApplyPostLook(params ApplyLookParams) (*GenerateImageResult, e
 	batchSize := 1
 	batchCount := 1
 	resp, err := s.measuredImg2Img(sd.Img2ImgRequest{
-		Model:             withReference(modelSpec(prof.model)),
+		Model:             prof.referenceSpec(),
 		InitImages:        []string{imageBase64},
 		Prompt:            lookPrompt,
 		NegativePrompt:    s.kids.ApplyNegative(""),
 		SamplerName:       kleinLookSampler,
-		Scheduler:         kleinLookScheduler,
+		Scheduler:         prof.scheduler(),
 		Steps:             prof.steps,
 		CfgScale:          prof.cfg,
 		Width:             width,

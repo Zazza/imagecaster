@@ -301,7 +301,7 @@ func TestEditModel_T4_KleinStylePresetApplied(t *testing.T) {
 func TestEditModel_T5_UnknownModelRejectedBeforeForge(t *testing.T) {
 	t.Parallel()
 
-	for _, model := range []string{"bogus", "KLEIN-XL", "z-image", "moss"} {
+	for _, model := range []string{"bogus", "KLEIN-XL", "z-image"} {
 		t.Run(model, func(t *testing.T) {
 			t.Parallel()
 			svc, rec, _, sessions := editModelSetup(t)
