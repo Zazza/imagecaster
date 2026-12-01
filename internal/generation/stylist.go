@@ -27,6 +27,9 @@ func (s *Service) kleinReferenceImg2Img(logPrefix string, onStart func(), req sd
 }
 
 func (s *Service) postReferenceImg2Img(prof postEditorProfile, logPrefix string, onStart func(), req sd.Img2ImgRequest) (*sd.Txt2ImgResponse, error) {
+	if err := s.requirePostEditorLoras(prof); err != nil {
+		return nil, err
+	}
 	if err := s.sd.HealthCheck(); err != nil {
 		return nil, fmt.Errorf("SD is not available: %w", err)
 	}
@@ -41,13 +44,13 @@ func (s *Service) postReferenceImg2Img(prof postEditorProfile, logPrefix string,
 	denoise := objectDenoise
 	batchSize, batchCount := 1, 1
 	req.SamplerName = kleinLookSampler
-	req.Scheduler = kleinLookScheduler
+	req.Scheduler = prof.scheduler()
 	req.Steps = prof.steps
 	req.CfgScale = prof.cfg
 	req.DenoisingStrength = &denoise
 	req.BatchSize = &batchSize
 	req.BatchCount = &batchCount
-	req.Model = withReference(modelSpec(prof.model))
+	req.Model = prof.referenceSpec()
 	req.Prompt = prof.prompt(req.Prompt)
 	if prof.family != "klein" {
 		req.Width, req.Height = refEditWorkSize(prof.model, req.Width, req.Height)

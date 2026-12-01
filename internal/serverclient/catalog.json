@@ -154,6 +154,12 @@
         },
         {
           "type": "text_encoder",
+          "filename": "mmproj-qwen35-9b-F16.gguf",
+          "url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/mmproj-F16.gguf",
+          "size_gb": 0.92
+        },
+        {
+          "type": "text_encoder",
           "filename": "moss.tokenizer.json",
           "url": "https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT/resolve/main/tokenizer/tokenizer.json",
           "size_gb": 0.02
@@ -698,6 +704,17 @@
       "description_ru": "Прорисовка отдельных прядей волос",
       "size_mb": 68,
       "url": "https://huggingface.co/2vXpSwA7/iroiro-lora/resolve/main/release/hairdetailer.safetensors"
+    },
+    {
+      "name": "armV5-moss-edit-lora",
+      "base": "Moss-Image",
+      "category": "Editing",
+      "category_ru": "Правка",
+      "default_weight": 1.0,
+      "description": "Instruction editing of photos on Moss (reference edit): keeps face, pose and light. Edit with the Moss model adds it automatically",
+      "description_ru": "Правка фото по инструкции на Moss (reference-режим): сохраняет лицо, позу и свет. «Правка» с моделью Moss подключает её автоматически",
+      "size_mb": 473,
+      "url": "https://huggingface.co/akhaliq/MOSS-Image-Edit-HQ/resolve/main/armV5-moss-edit-lora.safetensors"
     }
   ],
   "train": [

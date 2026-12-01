@@ -62,11 +62,11 @@ They can run on one computer, or the server can live on another machine on your 
 
 **Post-Process** — cards applied to a photo, one or a batch:
 
-**12. Settings** selects one editor (FLUX.2 Klein, FLUX.3 Klein, or Qwen-Image 2.1) and LoRAs for editing, try-on, objects, repair, effects, and recipes. Each editor family remembers its own LoRAs. Running batches and recipes retain the settings captured at launch. Remix uses the models of its selected style or workflow.
+**12. Settings** selects one editor (FLUX.2 Klein, FLUX.3 Klein, Qwen-Image 2.1, or Moss) and LoRAs for editing, try-on, objects, repair, effects, and recipes. Each editor family remembers its own LoRAs. Running batches and recipes retain the settings captured at launch. Remix uses the models of its selected style or workflow.
 
 | Card | What it does |
 |---|---|
-| Edit | Change a photo by instruction ("replace the jacket with a red coat") or describe a new look, optionally with a garment reference. Model: Flux.2 Klein, or Qwen-Image if it is downloaded |
+| Edit | Change a photo by instruction ("replace the jacket with a red coat") or describe a new look, optionally with a garment reference. Model: Flux.2 Klein, Qwen-Image, or Moss (the slowest, about 2 minutes, but the gentlest with the face, pose and light of the source; needs the Moss vision projector and the `armV5-moss-edit-lora` LoRA from Catalog). Moss works in every Post-Process card that edits by instruction; Remix «Keep face» stays on Klein, Qwen and Flux.3 |
 | Remix | Redraw a photo in another style or workflow |
 | Object | Remove or replace an object by mask |
 | Repair | Paint over scratches, dust and creases on an old photo — only those spots are fixed |

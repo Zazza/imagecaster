@@ -4,7 +4,7 @@ import { X } from 'lucide-vue-next'
 import { t } from '../../i18n/index.js'
 import { usePostEditor, MAX_EDITOR_LORAS, DEFAULT_EDITOR_WEIGHT, MIN_EDITOR_WEIGHT, MAX_EDITOR_WEIGHT, EDITOR_WEIGHT_STEP } from '../../composables/usePostEditor.js'
 import { useServerLoras } from '../../composables/useServerLoras.js'
-const { model, rows, options, selected, ready, known, loaded, error } = usePostEditor()
+const { model, family, rows, options, selected, ready, known, loaded, error } = usePostEditor()
 defineProps({
   idPrefix: { type: String, default: 'post-editor' },
   scopeKey: { type: String, default: 'post_editor.scope' },
@@ -21,9 +21,9 @@ function addLora() {
     <label class="form-label" :for="`${idPrefix}-model`">{{ t('post_editor.model') }}</label>
     <select :id="`${idPrefix}-model`" :data-testid="`${idPrefix}-model`" class="form-select" v-model="model">
       <option v-if="!model" value="">{{ t('post_editor.none') }}</option>
-      <option v-for="option in options" :key="option.value" :value="option.value" :disabled="!option.available">{{ option.label }}{{ option.available ? '' : ` — ${t('post_editor.unavailable')}` }}</option>
+      <option v-for="option in options" :key="option.value" :value="option.value" :disabled="!option.available">{{ option.label }}{{ option.available ? '' : ` — ${t('post_editor.unavailable')}` }}{{ option.family === 'moss' ? ` — ${t('post_editor.moss_edit_short')}` : '' }}</option>
     </select>
-    <div class="form-hint">{{ t(scopeKey) }}</div>
+    <div class="form-hint">{{ family === 'moss' ? t('post_editor.moss_edit_hint') : t(scopeKey) }}</div>
     <div v-if="!loaded" class="form-hint">{{ t('post_editor.loading') }}</div>
     <div v-else-if="!known" class="form-hint">{{ t('post_editor.inventory_error') }}</div>
     <div v-else-if="!ready" :data-testid="`${idPrefix}-unavailable`" class="form-hint">{{ t('post_editor.missing') }} {{ selected?.missing?.join(', ') }}</div>

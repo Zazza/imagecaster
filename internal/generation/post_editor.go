@@ -10,6 +10,7 @@ import (
 
 	"github.com/Zazza/imagecaster/internal/config"
 	"github.com/Zazza/imagecaster/internal/preset"
+	"github.com/Zazza/imagecaster/internal/sd"
 	"github.com/Zazza/imagecaster/internal/serverclient"
 )
 
@@ -56,6 +57,11 @@ func resolvePostEditor(editor *PostEditorParams, legacySteps int) (postEditorPro
 	if err != nil {
 		return postEditorProfile{}, err
 	}
+	if model.family == "moss" {
+		if loras, err = appendMossEditLora(loras); err != nil {
+			return postEditorProfile{}, err
+		}
+	}
 	return postEditorProfile{editModelProfile: model, loras: loras}, nil
 }
 
@@ -64,6 +70,21 @@ func (p postEditorProfile) prompt(prompt string) string {
 		prompt += fmt.Sprintf(" <lora:%s:%g>", lora.Name, lora.Weight)
 	}
 	return prompt
+}
+
+func (p postEditorProfile) moss() bool { return p.family == "moss" }
+
+func (p postEditorProfile) scheduler() string { return editSchedulerFor(p.family) }
+
+func (p postEditorProfile) referenceSpec() sd.ModelSpec {
+	return withEditReference(modelSpec(p.model))
+}
+
+func (s *Service) requirePostEditorLoras(p postEditorProfile) error {
+	if p.moss() {
+		return s.requireMossEditLora()
+	}
+	return nil
 }
 
 func catalogEditorName(model string, m *serverclient.CatalogSDModel) bool {
@@ -95,7 +116,7 @@ func applyPostEditor(p *preset.Preset, editor *PostEditorParams) (*preset.Preset
 	}
 	copyPreset := *p
 	copyPreset.ModelName = prof.model
-	copyPreset.Sampler, copyPreset.ScheduleType = editSampler, editScheduler
+	copyPreset.Sampler, copyPreset.ScheduleType = editSampler, prof.scheduler()
 	copyPreset.Steps, copyPreset.CfgScale = prof.steps, prof.cfg
 	copyPreset.VAE, copyPreset.ClipSkip = "", nil
 	copyPreset.Prompt = postEditorLoraTag.ReplaceAllString(p.Prompt, "")

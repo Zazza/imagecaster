@@ -12,21 +12,24 @@ export const MIN_EDITOR_WEIGHT = 0
 export const MAX_EDITOR_WEIGHT = 2
 export const EDITOR_WEIGHT_STEP = 0.05
 const SAVE_DELAY_MS = 250
-const FAMILY_ORDER = ['klein', 'flux3', 'qwen']
+const FAMILY_ORDER = ['klein', 'flux3', 'qwen', 'moss']
 
 export function editorFamily(name) {
   const n = String(name || '').toLowerCase()
   if (/flux[-_. ]?3.*klein/.test(n)) return 'flux3'
   if (/flux[-_. ]?2.*klein.*4b/.test(n)) return 'klein'
   if (/qwen[-_ ]image[-_ ]2[._]1/.test(n)) return 'qwen'
+  if (/moss[-_ ]?image/.test(n)) return 'moss'
   return ''
 }
+
+export const MOSS_EDIT_LORA = 'armV5-moss-edit-lora.safetensors'
 
 export function createPostEditor({ settingsPrefix = 'post_editor', restoreLegacy = true } = {}) {
   const modelKey = `${settingsPrefix}_model`
   const lorasKey = `${settingsPrefix}_loras`
   const model = ref('')
-  const lorasByFamily = ref({ klein: [], flux3: [], qwen: [] })
+  const lorasByFamily = ref({ klein: [], flux3: [], qwen: [], moss: [] })
   const catalog = ref([])
   const loaded = ref(false)
   const error = ref('')
@@ -38,7 +41,7 @@ export function createPostEditor({ settingsPrefix = 'post_editor', restoreLegacy
   let saving = false
   const family = computed(() => editorFamily(model.value))
   const rows = computed({ get: () => lorasByFamily.value[family.value] || [], set: value => { if (family.value) lorasByFamily.value[family.value] = value } })
-  const known = computed(() => loaded.value && ['sd', 'text_encoder', 'vae'].every(type => serverModelsKnown[type] === true && !serverModelsLoading[type]))
+  const known = computed(() => loaded.value && ['sd', 'text_encoder', 'vae', 'lora'].every(type => serverModelsKnown[type] === true && !serverModelsLoading[type]))
   const options = computed(() => {
     const result = []
     for (const item of catalog.value) {
@@ -48,6 +51,7 @@ export function createPostEditor({ settingsPrefix = 'post_editor', restoreLegacy
       for (const file of serverModels.sd || []) {
         if (!names.some(name => modelStem(name) === modelStem(file.name)) || result.some(o => o.value === file.name)) continue
         const missing = (item.modules || []).filter(m => !hasServerFile(m.type, m.filename)).map(m => m.filename)
+        if (f === 'moss' && !hasServerFile('lora', MOSS_EDIT_LORA)) missing.push(MOSS_EDIT_LORA)
         result.push({ value: file.name, label: file.name, family: f, missing, available: known.value && missing.length === 0 })
       }
     }
@@ -75,7 +79,7 @@ export function createPostEditor({ settingsPrefix = 'post_editor', restoreLegacy
     if (disposed || restoring) return
     changed = true
     if (!loaded.value) return
-    pending = { [modelKey]: model.value, [lorasKey]: JSON.stringify(Object.fromEntries(FAMILY_ORDER.map(f => [f, normalizeLoras(lorasByFamily.value[f]).slice(0, MAX_EDITOR_LORAS)]))) }
+    pending = { [modelKey]: model.value, [lorasKey]: JSON.stringify(Object.fromEntries(FAMILY_ORDER.map(f => [f, normalizeLoras(lorasByFamily.value[f] ?? []).slice(0, MAX_EDITOR_LORAS)]))) }
     clearTimeout(timer)
     timer = setTimeout(flush, SAVE_DELAY_MS)
   }
@@ -105,7 +109,7 @@ export function createPostEditor({ settingsPrefix = 'post_editor', restoreLegacy
         error.value = t('post_editor.inventory_error')
         return
       }
-      if (!model.value) model.value = options.value.find(o => o.available)?.value || ''
+      if (!model.value || !options.value.some(o => o.value === model.value)) model.value = options.value.find(o => o.available)?.value || ''
       restoring = false
       scheduleSave()
     } catch (e) {

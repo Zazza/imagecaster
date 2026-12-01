@@ -47,6 +47,8 @@ export const en = {
   "post_editor.inventory_error": "Could not check downloaded editor files. Reopen this page to retry.",
   "post_editor.loading": "Checking downloaded models and required files…",
   "post_editor.missing": "Download a supported editor and its required files in Settings. Missing files:",
+  "post_editor.moss_edit_short": "about 2 min",
+  "post_editor.moss_edit_hint": "the slowest, about 2 minutes, but the gentlest with the face, pose and light of the source",
   "post_editor.style_prompt_only": "Only the style prompt is used; LoRAs come from Settings.",
   "post_editor.remix": "Remix uses the models of its selected style or workflow.",
 

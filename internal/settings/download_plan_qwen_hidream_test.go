@@ -26,8 +26,11 @@ func TestDownloadPlan_RealBundledPresets_NoQwenNoHiDream(t *testing.T) {
 		assert.NotContains(t, low, "qwen_image", it)
 		assert.NotContains(t, low, "qwen-image", it)
 		assert.NotContains(t, low, "hidream", it)
-		assert.NotContains(t, low, "mmproj", it)
+		if strings.Contains(low, "mmproj") {
+			assert.Equal(t, "text_encoder/mmproj-qwen35-9b-F16.gguf", it.Type+"/"+it.Filename, "only the Moss edit vision projector ships with bundled presets")
+		}
 	}
+	assert.Nil(t, findItem(plan, "lora", "armV5-moss-edit-lora.safetensors"), "the edit LoRA is a catalog download, not part of the default plan")
 }
 
 func TestDownloadPlan_QwenHiDreamNotRecommended(t *testing.T) {

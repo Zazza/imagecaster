@@ -163,6 +163,7 @@ func TestDownloadPlan_CatalogFacts(t *testing.T) {
 		"text_encoder/qwen35_9b_int8_convrot.safetensors",
 		"vae/flux2-vae_small.safetensors",
 		"text_encoder/moss.tokenizer.json",
+		"text_encoder/mmproj-qwen35-9b-F16.gguf",
 	}, mossFiles)
 	ds := catalogModel(t, "dreamshaper_8")
 	assert.NotEmpty(t, ds.URL)
@@ -172,6 +173,10 @@ func TestDownloadPlan_CatalogFacts(t *testing.T) {
 	for _, l := range cat.LoRA {
 		assert.NotEqual(t, "Moss_Edit_LoRA", l.Name)
 	}
+	editLora := catalogLoRA(t, "armV5-moss-edit-lora")
+	assert.Equal(t, "Moss-Image", editLora.Base)
+	assert.NotEmpty(t, editLora.URL)
+	assert.InDelta(t, 1.0, editLora.DefaultWeight, 1e-9)
 }
 
 func TestDownloadPlan_EmptyDB(t *testing.T) {
@@ -198,6 +203,7 @@ func TestDownloadPlan_ModulesThenMainFile(t *testing.T) {
 		"text_encoder/qwen35_9b_int8_convrot.safetensors",
 		"vae/flux2-vae_small.safetensors",
 		"text_encoder/moss.tokenizer.json",
+		"text_encoder/mmproj-qwen35-9b-F16.gguf",
 	}
 	main := indexOf(keys, "sd/"+catalogModel(t, "moss_image_sft_bf16").MainFilename())
 	require.GreaterOrEqual(t, main, 0, keys)

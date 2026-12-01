@@ -100,7 +100,7 @@ func TestResolveEditModel(t *testing.T) {
 		assert.InDelta(t, 6.0, p.cfg, 1e-9)
 	})
 
-	for _, in := range []string{"moss", "z-image", "unknown", "Qwen "} {
+	for _, in := range []string{"z-image", "unknown", "Qwen "} {
 		t.Run("rejected/"+in, func(t *testing.T) {
 			t.Parallel()
 			_, err := resolveEditModel(in)

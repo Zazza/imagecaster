@@ -127,7 +127,7 @@ func registerEditTools(s *Server) {
 			"quality":              prop("качественный режим (требует resolution_id)", "boolean"),
 			"resolution_id":        prop("id разрешения для quality", "integer"),
 			"seed":                 prop("фиксированный сид", "integer"),
-			"model":                prop("модель правки: klein (по умолчанию) или qwen — медленнее, строже держит лицо", "string"),
+			"model":                prop("модель правки: klein (по умолчанию), qwen — медленнее, строже держит лицо, или moss — бережно держит лицо, позу и свет исходника, около 2 минут на фото", "string"),
 			"save":                 prop("сохранить PNG+sidecar в out_dir (по умолчанию true)", "boolean"),
 		}, "image_path", "instruction"),
 		Handler: func(s *Server, args map[string]any) (string, error) {
