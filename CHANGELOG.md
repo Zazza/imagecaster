@@ -1,8 +1,18 @@
 # Changelog
 
-All notable changes to Imagecaster are documented here.
-
 ## [Unreleased]
+
+## [2.1.2] — 2026-12-02
+
+### Changed
+- Catalog downloads moved from Civitai to Hugging Face mirrors: `riMixPONYIllustrious_riMixV2` and the `HDR_Photography` LoRA started returning 401 (Civitai requires login for them), and `juggernautXL_ragnarokBy`, `ponyDiffusionV6XL_v6StartWithThisOne` went along so the catalog does not depend on Civitai. `epicrealismXL_pureFix` has no HF mirror and stays on Civitai. Needs imagecaster-server 2.1.2: its downloader now explains a 401/403 from Civitai instead of a bare «status 401».
+
+## [2.1.1] — 2026-11-22
+
+### Fixed
+- Release tests are portable on Windows (path handling in the release test suite)
+
+## [2.1.0] — 2026-11-21
 
 ### Added
 - **People by name, pipelines with a person.** People page: a «Person name» field when training and a «Name» button on a ready LoRA (needs the updated sd-ai-server; one LoRA per model for a name, assigning a second one asks to move it). Generate «04 Person» and the Stylist pick a person by name — the LoRA for the style's model is added by itself (a name without a LoRA for that model is greyed out with the reason); «04 Person» also works for pipelines: every step gets the person's LoRA for the step's model, steps without one are listed, face swap runs once after the last step. Stylist: after the name pick «Model» — one of the person's LoRA models or «Pipeline «…»» (frames go through the whole pipeline at the usual frame size, 1024×1536 or 1536×1024, unless a pipeline step has its own resolution; try-on and face swap after the last step). MCP: `stylist_people` lists people by name with their LoRAs and pipelines, `stylist_shoot` takes `base` or `pipeline`, `generate` takes `overrides.person` by name, `compound_generate` takes `person` and `face_swap`, `people_train` takes `display_name`; old LoRA names still work.

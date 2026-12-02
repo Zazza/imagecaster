@@ -1,5 +1,63 @@
 export const RELEASE_NOTES = [
   {
+    version: '2.1.2',
+    ru: [
+      'Модели из каталога качаются с Hugging Face вместо Civitai: Civitai стал требовать вход для части моделей (riMix, HDR Photography), и загрузка обрывалась с «status 401». Файлы те же самые — контрольные суммы совпадают до байта.',
+      'Если модель на Civitai всё же требует входа, сервер отвечает внятно: «скачайте вручную или выберите другую» вместо голого «status 401». Нужно обновить Imagecaster Server до 2.1.2.',
+      'Окно «Что нового» показывает историю версий: свежие записи сверху, старые ниже.',
+    ],
+    en: [
+      'Catalog models download from Hugging Face instead of Civitai: Civitai started requiring login for some models (riMix, HDR Photography) and the download stopped with «status 401». The files are the same — checksums match byte for byte.',
+      'If a Civitai model does require login, the server now says so: «download it manually or choose another model» instead of a bare «status 401». Update Imagecaster Server to 2.1.2.',
+      'The What\'s New window shows the version history: newest entries on top, older ones below.',
+    ],
+  },
+  {
+    version: '2.1.1',
+    ru: [
+      'Внутреннее исправление: тесты релизной сборки стали переносимы на Windows. Для пользователя ничего не меняется.',
+    ],
+    en: [
+      'Internal fix: the release test suite is portable on Windows. Nothing changes for the user.',
+    ],
+  },
+  {
+    version: '2.1.0',
+    ru: [
+      'Страница «Стилист» рядом с «Генерацией»: фотосессия обученного человека без ИИ-агента — человек, задача, образ, план серий по 4 кадра, правка карточек, очередь заданий. Только локальный сервер.',
+      '«Люди»: Имя человека (одна LoRA на имя и модель), быстрое и полное обучение, дообучение и переучивание с нуля, набор фото для обучения с проверкой лиц на сервере, пауза и продолжение обучения, переименование.',
+      '«Генерация» и «Стилист» выбирают человека по Имени; пункт «04 Человек» работает и для рабочих процессов — LoRA человека добавляется на каждый шаг, подмена лица — один раз после последнего.',
+      'Подмена лица обученным человеком: галочка на «Генерации», лицо добавляется на «Люди» по 5–50 фото. Только некоммерческое использование insightface.',
+      'Постобработка: карточка «Ретушь лица» (тени под глазами, зубы, белки, цвет глаз, ширина лица, ровный свет), «Размер головы» и «Голова ниже/выше», карточка «Фигура» (полнота и рост без перерисовки), «До 4K без перерисовки», «Сохранить в историю».',
+      '«Описать» в полноэкранном просмотре: текст или теги, «В Генерацию», «Ремикс» сам описывает фото при открытии. Фото описывает только локальный ИИ.',
+      'История: «Перенести в…» — выбранные фото в другую папку с тем же номером кадра; номер кадра виден в подсказке миниатюры и в просмотре.',
+      'Стилист: «Одежда в кадре» под каждым кадром плана, «Размер кадра», «Переснять», «Апскейл x2» и «В постобработку» под большим кадром, свои заготовки в группе «Мои», режим «Своё», мужские заготовки, сохранённые планы («Сохранить» / «Мои планы»), Flux.1 dev как база для MCP-съёмки.',
+      'MCP: инструменты обучения people_train / people_train_jobs / people_train_start, ретушь editor_retouch / editor_retouch_status, правка edit умеет Qwen-Image, у stylist_shoot есть garment_path (вещь по фото) и face_swap.',
+    ],
+    en: [
+      'The Stylist page next to Generate: a photoshoot of a trained person without an AI agent — person, task, look, a plan of 4-frame series, editable cards, a job queue. Local server only.',
+      'People: a person name (one LoRA per name and model), quick and full training, continue and retrain from scratch, a photo set for training with server-side face checks, pause and resume training, rename.',
+      'Generate and Stylist pick a person by name; «04 Person» also works for pipelines — the person\'s LoRA is added to every step, the face is swapped once after the last one.',
+      'Face swap with a trained person: a checkbox on Generate, the face is added on People from 5–50 photos. insightface is for non-commercial use only.',
+      'Post-processing: the «Face retouch» card (under-eye shadows, teeth, eye whites, eye colour, face width, even light), «Head size» and «Head lower/higher», the «Body» card (build and height without redrawing), «Up to 4K without redrawing», «Save to history».',
+      '«Describe» in the full-screen viewer: text or tags, «To Generate», Remix describes the photo itself when opened. Only the local AI sees photos.',
+      'History: «Move to…» moves selected photos to another folder keeping the frame number; the frame number is shown in the thumbnail tooltip and in the viewer.',
+      'Stylist: «Clothes in this shot» under every plan card, «Frame size», «Reshoot», «Upscale x2» and «To Post-Process» under the large frame, own presets in the «Mine» group, the «Custom» mode, male presets, saved plans («Save» / «My plans»), Flux.1 dev as a base for the MCP photoshoot.',
+      'MCP: training tools people_train / people_train_jobs / people_train_start, retouch editor_retouch / editor_retouch_status, edit can use Qwen-Image, stylist_shoot takes garment_path (a garment by photo) and face_swap.',
+    ],
+  },
+  {
+    version: '2.0.1',
+    ru: [
+      '«Сгенерировать» больше не ждёт ИИ: изменённое описание уходит в задание очереди, промпт пишет ИИ первым шагом задания, и картинка не стоит в очереди из-за запроса к ИИ.',
+      'Папка с ответами ИИ для очереди доступна группе владельца — сборка wails build больше не падает на ней.',
+    ],
+    en: [
+      'Generate no longer waits for the AI: a changed description goes into the queue job, the AI writes the prompt as the job\'s first step, and the picture no longer sits in the queue behind an AI request.',
+      'The folder with the queue\'s AI answers is readable by the owner\'s group, so wails build no longer fails on it.',
+    ],
+  },
+  {
     version: '2.0.0',
     ru: [
       'Новый движок генерации — stable-diffusion.cpp, текстовые модели работают на llama.cpp: без Python, Forge и Ollama. Обновите Imagecaster Server до 2.0 вместе с приложением.',

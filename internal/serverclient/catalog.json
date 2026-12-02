@@ -552,7 +552,7 @@
       "description": "Versatile photorealism - landscapes, characters, objects",
       "description_ru": "Универсальный фотореализм: пейзажи, персонажи, предметы",
       "size_gb": 6.6,
-      "url": "https://civitai.com/api/download/models/1759168"
+      "url": "https://huggingface.co/Kandoo/Juggernaut-XL-Ragnarok/resolve/main/juggernautXL_ragnarok.safetensors"
     },
     {
       "name": "photon_v1",
@@ -612,7 +612,7 @@
       "description": "Pony V6 base - huge style ecosystem",
       "description_ru": "Базовая Pony V6 — огромная экосистема стилей",
       "size_gb": 6.5,
-      "url": "https://civitai.com/api/download/models/290640"
+      "url": "https://huggingface.co/LyliaEngine/Pony_Diffusion_V6_XL/resolve/main/ponyDiffusionV6XL_v6StartWithThisOne.safetensors"
     },
     {
       "name": "riMixPONYIllustrious_riMixV2",
@@ -622,7 +622,7 @@
       "description": "Anime-realism hybrid blend",
       "description_ru": "Смесь аниме и реализма",
       "size_gb": 6.5,
-      "url": "https://civitai.com/api/download/models/2811854"
+      "url": "https://huggingface.co/LyliaEngine/riMixIllustriousAnima_riMixV2/resolve/main/riMixIllustriousAnima_riMixV2.safetensors"
     },
     {
       "name": "revAnimated_v2Rebirth",
@@ -667,7 +667,7 @@
       "description": "HDR photography look",
       "description_ru": "Вид HDR-фотографии",
       "size_mb": 18.4,
-      "url": "https://civitai.com/api/download/models/1131553"
+      "url": "https://huggingface.co/Muapi/hdr-photography-flux1.d/resolve/main/hdr-photography-flux1.d.safetensors"
     },
     {
       "name": "hairdetailer",
@@ -740,7 +740,7 @@
         {
           "type": "sd",
           "filename": "juggernautXL_ragnarokBy.safetensors",
-          "url": "https://civitai.com/api/download/models/1759168",
+          "url": "https://huggingface.co/Kandoo/Juggernaut-XL-Ragnarok/resolve/main/juggernautXL_ragnarok.safetensors",
           "size_gb": 6.6
         }
       ]
