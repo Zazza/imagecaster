@@ -16,8 +16,10 @@ const emit = defineEmits(['close', 'settings'])
 const cur = ref(props.tab === 'news' ? 'news' : 'about')
 watch(() => props.tab, (v) => { cur.value = v === 'news' ? 'news' : 'about' })
 const dontShow = ref(false)
-const notes = RELEASE_NOTES[0]
-const newsItems = computed(() => (notes && (notes[locale.value] || notes.ru)) || [])
+const latestVersion = RELEASE_NOTES[0]?.version || ''
+const newsSections = computed(() => RELEASE_NOTES
+  .map(n => ({ version: n.version, items: (n[locale.value] || n.ru) || [] }))
+  .filter(s => s.items.length))
 
 const serverURL = ref('')
 const serverOk = ref(null)
@@ -66,7 +68,7 @@ const openSettings = () => emit('settings', dontShow.value)
         <img class="welcome-logo" src="../assets/logo.png" alt="" width="28" height="28">
         <div class="welcome-tabs">
           <button class="btn btn-secondary btn-sm" :class="{ on: cur === 'about' }" @click="cur = 'about'">{{ t('welcome.tab_about') }}</button>
-          <button v-if="notes" class="btn btn-secondary btn-sm" :class="{ on: cur === 'news' }" @click="cur = 'news'">{{ t('welcome.tab_news') }} · {{ notes.version }}</button>
+          <button v-if="latestVersion" class="btn btn-secondary btn-sm" :class="{ on: cur === 'news' }" @click="cur = 'news'">{{ t('welcome.tab_news') }} · {{ latestVersion }}</button>
         </div>
         <button class="modal-close" :title="t('welcome.close')" @click="close"><X :size="16" /></button>
       </div>
@@ -105,10 +107,13 @@ const openSettings = () => emit('settings', dontShow.value)
       </div>
 
       <div v-else class="welcome-body">
-        <h2 class="welcome-title">{{ t('welcome.news_title', { v: notes.version }) }}</h2>
-        <ul class="welcome-news">
-          <li v-for="(item, i) in newsItems" :key="i">{{ item }}</li>
-        </ul>
+        <h2 class="welcome-title">{{ t('welcome.news_title', { v: latestVersion }) }}</h2>
+        <section v-for="s in newsSections" :key="s.version" class="welcome-news-section">
+          <h3 class="welcome-news-version">{{ s.version }}</h3>
+          <ul class="welcome-news">
+            <li v-for="(item, i) in s.items" :key="i">{{ item }}</li>
+          </ul>
+        </section>
       </div>
 
       <div class="welcome-actions">
@@ -135,6 +140,9 @@ const openSettings = () => emit('settings', dontShow.value)
 .welcome-lead.ok { color: var(--success); }
 .welcome-lead.err { color: var(--danger); font-size: var(--fs-sm); }
 .welcome-progress { margin: 0 0 12px; }
+.welcome-news-section { margin: 0 0 14px; }
+.welcome-news-section:last-child { margin-bottom: 0; }
+.welcome-news-version { margin: 0 0 6px; font-size: var(--fs-md); font-weight: 600; color: var(--text-dim); }
 .welcome-news { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; line-height: 1.45; }
 .welcome-models { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--border); }
 .welcome-subtitle { margin: 0 0 6px; font-size: var(--fs-lg); font-weight: 600; color: var(--text-bright); }

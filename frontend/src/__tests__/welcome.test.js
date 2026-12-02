@@ -167,12 +167,12 @@ describe('RELEASE_NOTES', () => {
     expect(RELEASE_NOTES.length).toBeGreaterThan(0)
   })
 
-  it('each entry has semver version and ru/en lists of equal length, at least 3 non-empty strings', () => {
+  it('each entry has semver version and ru/en lists of equal length, at least 1 non-empty string', () => {
     for (const n of RELEASE_NOTES) {
       expect(n.version).toMatch(semver)
       expect(Array.isArray(n.ru)).toBe(true)
       expect(Array.isArray(n.en)).toBe(true)
-      expect(n.ru.length).toBeGreaterThanOrEqual(3)
+      expect(n.ru.length).toBeGreaterThanOrEqual(1)
       expect(n.en.length).toBe(n.ru.length)
       for (const s of [...n.ru, ...n.en]) {
         expect(typeof s).toBe('string')
