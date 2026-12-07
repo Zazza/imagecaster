@@ -4,9 +4,9 @@ import { mount, enableAutoUnmount } from '@vue/test-utils'
 import PeoplePage from '../components/PeoplePage.vue'
 import {
   PersonSetSummary, PersonSetList, PersonSetThumb, TrainPersonFromSet, RollbackPerson,
-  ListPeople, TrainingStatus, FaceSwapStatus, TrainingBases, ListTrainingJobs,
+  ListPeople, TrainingStatus, FaceSwapStatus, TrainingBases, ListTrainingJobs, CreatePerson, PersonWithoutLoraStatus,
 } from '../wailsjs/go/main/App.js'
-import { setLocale } from '../i18n/index.js'
+import { setLocale, t } from '../i18n/index.js'
 import { settle } from './helpers/index.js'
 
 enableAutoUnmount(afterEach)
@@ -23,7 +23,7 @@ function set(key, count, added = []) {
 
 function lora(over) {
   return {
-    name: 'kira_z', base: 'Z-Image', gender: 'woman', display_name: 'Кира', steps: 2000,
+    name: 'kira_z', lora: 'kira_z', base: 'Z-Image', gender: 'woman', display_name: 'Кира', steps: 2000,
     created_at: '2026-11-01T00:00:00Z', mode: 'full', rounds: 0, photos_at: T0, previous: false,
     ...over,
   }
@@ -45,6 +45,8 @@ beforeEach(() => {
   PersonSetList.mockImplementation(() => Promise.resolve([]))
   PersonSetThumb.mockImplementation(() => Promise.resolve('QUJD'))
   RollbackPerson.mockImplementation(() => Promise.resolve())
+  CreatePerson.mockImplementation((name, gender, base) => Promise.resolve({ name, gender, base, lora: '', identity: false }))
+  PersonWithoutLoraStatus.mockImplementation(() => Promise.resolve('ok'))
   TrainPersonFromSet.mockImplementation((key, name, gender, base) => Promise.resolve({ id: 'j1', name, base, status: 'queued', progress: { step: 0, steps: 2000 } }))
   confirmSpy = vi.fn(() => true)
   window.confirm = confirmSpy
@@ -102,19 +104,32 @@ describe('condition 1: LoRA rows in the set card', () => {
     expect(rowsOf(w, 'Кира')).toHaveLength(0)
   })
 
-  it.each([
-    ['quick, rounds 0', { mode: 'quick', rounds: 0 }, 'начальная (600 шагов)'],
-    ['quick, rounds 3', { mode: 'quick', rounds: 3 }, 'дообучений: 3'],
-    ['full, rounds 2', { mode: 'full', rounds: 2 }, 'дообучений: 2'],
-    ['full, rounds 0', { mode: 'full', rounds: 0 }, 'полная'],
-    ['empty mode (old LoRA)', { mode: '', rounds: 0 }, 'полная'],
-  ])('state: %s', async (_, over, text) => {
+  it('state is the same for an old quick LoRA, a continued one and a full one', async () => {
     PersonSetSummary.mockImplementation(() => Promise.resolve([set('Кира', 12)]))
-    ListPeople.mockImplementation(() => Promise.resolve([lora(over)]))
+    ListPeople.mockImplementation(() => Promise.resolve([
+      lora({ name: 'kira_z', base: 'Z-Image', mode: 'quick', rounds: 0 }),
+      lora({ name: 'kira_x', base: 'SDXL', mode: 'full', rounds: 3 }),
+      lora({ name: 'kira_f', base: 'Flux.1', mode: '' }),
+    ]))
     const w = await mountPeople()
-    const state = rowOf(w, 'Кира', 'Z-Image').find(TID('set-lora-state'))
-    expect(state.exists()).toBe(true)
-    expect(norm(state.text())).toContain(text)
+    for (const base of ['Z-Image', 'SDXL', 'Flux.1']) {
+      const state = rowOf(w, 'Кира', base).find(TID('set-lora-state'))
+      expect(state.exists()).toBe(true)
+      expect(norm(state.text())).toBe('обучена')
+    }
+  })
+
+  it('a person without a LoRA has no LoRA row and is marked in the list', async () => {
+    PersonSetSummary.mockImplementation(() => Promise.resolve([set('Женя', 12)]))
+    ListPeople.mockImplementation(() => Promise.resolve([
+      lora({ name: 'zhenya', lora: '', display_name: 'Женя', identity: true }),
+    ]))
+    const w = await mountPeople()
+    expect(rowsOf(w, 'Женя')).toHaveLength(0)
+    const item = w.findAll(TID('people-item')).find(i => i.text().includes('zhenya'))
+    expect(item.find(TID('people-no-lora')).exists()).toBe(true)
+    const trained = w.findAll(TID('people-item')).find(i => i.text().includes('kira_z'))
+    expect(trained).toBeUndefined()
   })
 
   it('new photos: counts only `added` later than photos_at', async () => {
@@ -125,19 +140,18 @@ describe('condition 1: LoRA rows in the set card', () => {
     expect(norm(el.text())).toContain('новых фото: 3')
   })
 
-  it('new photos: none later than photos_at → «новых фото нет»', async () => {
+  it('new photos: none later than photos_at → no «new photos» note', async () => {
     PersonSetSummary.mockImplementation(() => Promise.resolve([set('Кира', 12, BEFORE)]))
     ListPeople.mockImplementation(() => Promise.resolve([lora({ photos_at: T0 })]))
     const w = await mountPeople()
-    const el = rowOf(w, 'Кира', 'Z-Image').find(TID('set-lora-new'))
-    expect(norm(el.text())).toContain('новых фото нет')
+    expect(rowOf(w, 'Кира', 'Z-Image').find(TID('set-lora-new')).exists()).toBe(false)
   })
 
-  it('new photos: empty `added` → «новых фото нет»', async () => {
+  it('new photos: empty `added` → no note', async () => {
     PersonSetSummary.mockImplementation(() => Promise.resolve([set('Кира', 12, [])]))
     ListPeople.mockImplementation(() => Promise.resolve([lora()]))
     const w = await mountPeople()
-    expect(norm(rowOf(w, 'Кира', 'Z-Image').find(TID('set-lora-new')).text())).toContain('новых фото нет')
+    expect(rowOf(w, 'Кира', 'Z-Image').find(TID('set-lora-new')).exists()).toBe(false)
   })
 
   it('new photos: without photos_at falls back to created_at', async () => {
@@ -155,80 +169,78 @@ describe('condition 1: LoRA rows in the set card', () => {
     ]))
     const w = await mountPeople()
     expect(norm(rowOf(w, 'Кира', 'Z-Image').find(TID('set-lora-new')).text())).toContain('новых фото: 3')
-    expect(norm(rowOf(w, 'Кира', 'SDXL').find(TID('set-lora-new')).text())).toContain('новых фото нет')
+    expect(rowOf(w, 'Кира', 'SDXL').find(TID('set-lora-new')).exists()).toBe(false)
   })
 })
 
-describe('condition 2: «Дообучить» / «Переучить с нуля»', () => {
-  const LORA = lora({ name: 'kira_z', base: 'Z-Image', gender: 'woman', mode: 'quick', rounds: 0 })
+describe('«Переобучить» in the set card', () => {
+  const LORA = lora({ name: 'kira_z', base: 'Z-Image', gender: 'woman' })
 
-  describe.each([
-    ['set-continue', 'continue'],
-    ['set-retrain', 'retrain'],
-  ])('%s', (testid, mode) => {
-    it(`asks confirmation; OK → TrainPersonFromSet(set, lora, gender, base, '${mode}', false, false)`, async () => {
-      PersonSetSummary.mockImplementation(() => Promise.resolve([set('Кира', 12, AFTER)]))
-      ListPeople.mockImplementation(() => Promise.resolve([LORA]))
-      const w = await mountPeople()
-      const btn = rowOf(w, 'Кира', 'Z-Image').find(TID(testid))
-      expect(btn.exists()).toBe(true)
-      expect(btn.element.disabled).toBe(false)
-      await btn.trigger('click')
-      await settle()
-      expect(confirmSpy).toHaveBeenCalledTimes(1)
-      expect(TrainPersonFromSet).toHaveBeenCalledTimes(1)
-      expect(TrainPersonFromSet).toHaveBeenCalledWith('Кира', 'kira_z', 'woman', 'Z-Image', mode, false, false)
-    })
-
-    it('Cancel → nothing called', async () => {
-      confirmSpy.mockImplementation(() => false)
-      PersonSetSummary.mockImplementation(() => Promise.resolve([set('Кира', 12, AFTER)]))
-      ListPeople.mockImplementation(() => Promise.resolve([LORA]))
-      const w = await mountPeople()
-      await rowOf(w, 'Кира', 'Z-Image').find(TID(testid)).trigger('click')
-      await settle()
-      expect(confirmSpy).toHaveBeenCalledTimes(1)
-      expect(TrainPersonFromSet).not.toHaveBeenCalled()
-      expect(RollbackPerson).not.toHaveBeenCalled()
-    })
-
-    it('disabled when the set has fewer than 10 photos', async () => {
-      PersonSetSummary.mockImplementation(() => Promise.resolve([set('Кира', 9, AFTER)]))
-      ListPeople.mockImplementation(() => Promise.resolve([LORA]))
-      const w = await mountPeople()
-      const btn = rowOf(w, 'Кира', 'Z-Image').find(TID(testid))
-      expect(btn.element.disabled).toBe(true)
-      await btn.trigger('click')
-      await settle()
-      expect(TrainPersonFromSet).not.toHaveBeenCalled()
-    })
-
-    it('enabled at exactly 10 photos', async () => {
-      PersonSetSummary.mockImplementation(() => Promise.resolve([set('Кира', 10, AFTER)]))
-      ListPeople.mockImplementation(() => Promise.resolve([LORA]))
-      const w = await mountPeople()
-      expect(rowOf(w, 'Кира', 'Z-Image').find(TID(testid)).element.disabled).toBe(false)
-    })
-
-    it.each(['queued', 'running', 'paused'])('disabled with set-lora-busy while a job for that LoRA is %s', async status => {
-      PersonSetSummary.mockImplementation(() => Promise.resolve([set('Кира', 12, AFTER)]))
-      ListPeople.mockImplementation(() => Promise.resolve([LORA]))
-      ListTrainingJobs.mockImplementation(() => Promise.resolve([{ id: 'j9', name: 'kira_z', base: 'Z-Image', status, progress: { step: 10, steps: 600 } }]))
-      const w = await mountPeople()
-      const row = rowOf(w, 'Кира', 'Z-Image')
-      expect(row.find(TID('set-lora-busy')).exists()).toBe(true)
-      expect(row.find(TID(testid)).element.disabled).toBe(true)
-    })
-  })
-
-  it.each(['done', 'failed', 'cancelled'])('a %s job for that LoRA does not block', async status => {
+  it('one button: no «Дообучить», the retrain asks confirmation; OK → TrainPersonFromSet(set, lora, gender, base, "retrain", false, false)', async () => {
     PersonSetSummary.mockImplementation(() => Promise.resolve([set('Кира', 12, AFTER)]))
     ListPeople.mockImplementation(() => Promise.resolve([LORA]))
-    ListTrainingJobs.mockImplementation(() => Promise.resolve([{ id: 'j9', name: 'kira_z', base: 'Z-Image', status, progress: { step: 600, steps: 600 } }]))
+    const w = await mountPeople()
+    const row = rowOf(w, 'Кира', 'Z-Image')
+    expect(row.find(TID('set-continue')).exists()).toBe(false)
+    const btn = row.find(TID('set-retrain'))
+    expect(btn.exists()).toBe(true)
+    expect(norm(btn.text())).toBe('Переобучить')
+    expect(btn.element.disabled).toBe(false)
+    await btn.trigger('click')
+    await settle()
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(confirmSpy.mock.calls[0][0]).not.toContain('400 шагов')
+    expect(TrainPersonFromSet).toHaveBeenCalledTimes(1)
+    expect(TrainPersonFromSet).toHaveBeenCalledWith('Кира', 'kira_z', 'woman', 'Z-Image', 'retrain', false, false)
+  })
+
+  it('Cancel → nothing called', async () => {
+    confirmSpy.mockImplementation(() => false)
+    PersonSetSummary.mockImplementation(() => Promise.resolve([set('Кира', 12, AFTER)]))
+    ListPeople.mockImplementation(() => Promise.resolve([LORA]))
+    const w = await mountPeople()
+    await rowOf(w, 'Кира', 'Z-Image').find(TID('set-retrain')).trigger('click')
+    await settle()
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(TrainPersonFromSet).not.toHaveBeenCalled()
+    expect(RollbackPerson).not.toHaveBeenCalled()
+  })
+
+  it('disabled when the set has fewer than 10 photos', async () => {
+    PersonSetSummary.mockImplementation(() => Promise.resolve([set('Кира', 9, AFTER)]))
+    ListPeople.mockImplementation(() => Promise.resolve([LORA]))
+    const w = await mountPeople()
+    const btn = rowOf(w, 'Кира', 'Z-Image').find(TID('set-retrain'))
+    expect(btn.element.disabled).toBe(true)
+    await btn.trigger('click')
+    await settle()
+    expect(TrainPersonFromSet).not.toHaveBeenCalled()
+  })
+
+  it('enabled at exactly 10 photos', async () => {
+    PersonSetSummary.mockImplementation(() => Promise.resolve([set('Кира', 10, AFTER)]))
+    ListPeople.mockImplementation(() => Promise.resolve([LORA]))
+    const w = await mountPeople()
+    expect(rowOf(w, 'Кира', 'Z-Image').find(TID('set-retrain')).element.disabled).toBe(false)
+  })
+
+  it.each(['queued', 'running', 'paused'])('disabled with set-lora-busy while a job for that LoRA is %s', async status => {
+    PersonSetSummary.mockImplementation(() => Promise.resolve([set('Кира', 12, AFTER)]))
+    ListPeople.mockImplementation(() => Promise.resolve([LORA]))
+    ListTrainingJobs.mockImplementation(() => Promise.resolve([{ id: 'j9', name: 'kira_z', base: 'Z-Image', status, progress: { step: 10, steps: 2000 } }]))
+    const w = await mountPeople()
+    const row = rowOf(w, 'Кира', 'Z-Image')
+    expect(row.find(TID('set-lora-busy')).exists()).toBe(true)
+    expect(row.find(TID('set-retrain')).element.disabled).toBe(true)
+  })
+
+  it.each(['completed', 'failed', 'cancelled'])('a %s job for that LoRA does not block', async status => {
+    PersonSetSummary.mockImplementation(() => Promise.resolve([set('Кира', 12, AFTER)]))
+    ListPeople.mockImplementation(() => Promise.resolve([LORA]))
+    ListTrainingJobs.mockImplementation(() => Promise.resolve([{ id: 'j9', name: 'kira_z', base: 'Z-Image', status, progress: { step: 2000, steps: 2000 } }]))
     const w = await mountPeople()
     const row = rowOf(w, 'Кира', 'Z-Image')
     expect(row.find(TID('set-lora-busy')).exists()).toBe(false)
-    expect(row.find(TID('set-continue')).element.disabled).toBe(false)
     expect(row.find(TID('set-retrain')).element.disabled).toBe(false)
   })
 
@@ -242,10 +254,10 @@ describe('condition 2: «Дообучить» / «Переучить с нуля
     const w = await mountPeople()
     const z = rowOf(w, 'Кира', 'Z-Image')
     expect(z.find(TID('set-lora-busy')).exists()).toBe(false)
-    expect(z.find(TID('set-continue')).element.disabled).toBe(false)
+    expect(z.find(TID('set-retrain')).element.disabled).toBe(false)
     const x = rowOf(w, 'Кира', 'SDXL')
     expect(x.find(TID('set-lora-busy')).exists()).toBe(true)
-    expect(x.find(TID('set-continue')).element.disabled).toBe(true)
+    expect(x.find(TID('set-retrain')).element.disabled).toBe(true)
   })
 })
 
@@ -293,70 +305,81 @@ describe('condition 3: «Вернуть прошлую»', () => {
   })
 })
 
-describe('condition 4: training mode in the «Из набора» form', () => {
-  async function openSetForm() {
+describe('training from the set: one full mode', () => {
+  async function openSetForm(hold = false) {
     PersonSetSummary.mockImplementation(() => Promise.resolve([set('Кира', 12)]))
     const w = await mountPeople()
     await cardOf(w, 'Кира').find(TID('set-train')).trigger('click')
     await settle()
+    await w.find(TID('people-name')).setValue('kira_new')
+    if (hold) await w.find(TID('people-hold')).setValue(true)
     return w
   }
 
-  it('select people-train-mode has quick (default) and full; texts mention 600 and 2000 steps', async () => {
+  it('no mode select: «Обучить» always sends the full run without a mode', async () => {
     const w = await openSetForm()
-    const sel = w.find(TID('people-train-mode'))
-    expect(sel.exists()).toBe(true)
-    const opts = Array.from(sel.element.options)
-    expect(opts.map(o => o.value).sort()).toEqual(['full', 'quick'])
-    expect(sel.element.value).toBe('quick')
-    expect(opts.find(o => o.value === 'quick').textContent).toContain('600')
-    expect(opts.find(o => o.value === 'full').textContent).toContain('2000')
-  })
-
-  it('«Обучить» with default mode → TrainPersonFromSet(..., "quick", hold, false)', async () => {
-    const w = await openSetForm()
-    await w.find(TID('people-name')).setValue('kira')
-    await w.find(TID('people-gender')).setValue('woman')
+    expect(w.find(TID('people-train-mode')).exists()).toBe(false)
+    expect(w.find(TID('people-mode-ignored')).exists()).toBe(false)
     await w.find(TID('people-train')).trigger('click')
     await settle()
     expect(TrainPersonFromSet).toHaveBeenCalledTimes(1)
-    expect(TrainPersonFromSet).toHaveBeenCalledWith('Кира', 'kira', 'woman', 'Z-Image', 'quick', false, false)
+    expect(TrainPersonFromSet).toHaveBeenCalledWith('Кира', 'kira_new', 'man', 'Z-Image', '', false, false)
   })
 
-  it('«Обучить» with full selected and hold → TrainPersonFromSet(..., "full", true, false)', async () => {
-    const w = await openSetForm()
-    await w.find(TID('people-name')).setValue('kira')
-    await w.find(TID('people-gender')).setValue('woman')
-    await w.find(TID('people-train-mode')).setValue('full')
-    await w.find(TID('people-hold')).setValue(true)
+  it('hold checkbox is passed to TrainPersonFromSet', async () => {
+    const w = await openSetForm(true)
     await w.find(TID('people-train')).trigger('click')
     await settle()
-    expect(TrainPersonFromSet).toHaveBeenCalledTimes(1)
-    expect(TrainPersonFromSet).toHaveBeenCalledWith('Кира', 'kira', 'woman', 'Z-Image', 'full', true, false)
+    expect(TrainPersonFromSet).toHaveBeenCalledWith('Кира', 'kira_new', 'man', 'Z-Image', '', true, false)
   })
 })
 
-describe('old server ignores the training mode', () => {
-  it('quick training on a server without modes shows a warning; a server that knows modes does not', async () => {
-    const { default: PeoplePage } = await import('../components/PeoplePage.vue')
-    const App = await import('../wailsjs/go/main/App.js')
-    App.TrainingStatus.mockImplementation(() => Promise.resolve('ok'))
-    App.FaceSwapStatus.mockImplementation(() => Promise.resolve('ok'))
-    App.TrainingBases.mockImplementation(() => Promise.resolve(['Z-Image']))
-    App.ListTrainingJobs.mockImplementation(() => Promise.resolve([]))
-    App.ListPeople.mockImplementation(() => Promise.resolve([]))
-    App.PersonSetSummary.mockImplementation(() => Promise.resolve([{ key: 'Кира', count: 12, front: 12, half: 0, profile: 0, last_added: '', added: [] }]))
-    for (const [jobMode, warn] of [[undefined, true], ['quick', false]]) {
-      App.TrainPersonFromSet.mockImplementation(() => Promise.resolve({ id: 'j', name: 'kira', status: 'queued', mode: jobMode, progress: { step: 0, steps: 2000 } }))
-      const w = mount(PeoplePage, { attachTo: document.body })
-      await settle()
-      await w.find('[data-testid="set-train"]').trigger('click')
-      await settle()
-      await w.find('[data-testid="people-name"]').setValue('kira')
-      await w.find('[data-testid="people-train"]').trigger('click')
-      await settle()
-      expect(w.find('[data-testid="people-mode-ignored"]').exists()).toBe(warn)
-      w.unmount()
-    }
+describe('person without a LoRA', () => {
+  it('«Добавить без LoRA» sends the name, gender, base and display name, then the list reloads', async () => {
+    PersonSetSummary.mockImplementation(() => Promise.resolve([]))
+    ListPeople.mockImplementation(() => Promise.resolve([]))
+    const w = await mountPeople()
+    await w.find(TID('people-name')).setValue('Zhenya')
+    await w.find(TID('people-display')).setValue('Женя')
+    await w.find(TID('people-gender')).setValue('man')
+    await w.find(TID('people-base')).setValue('SDXL')
+    const btn = w.find(TID('people-create'))
+    expect(btn.element.disabled).toBe(false)
+    await btn.trigger('click')
+    await settle()
+    expect(CreatePerson).toHaveBeenCalledTimes(1)
+    expect(CreatePerson).toHaveBeenCalledWith('Zhenya', 'man', 'SDXL', 'Женя')
+    expect(w.find(TID('people-name')).element.value).toBe('')
+  })
+
+  it('from a set: the set key becomes the display name', async () => {
+    PersonSetSummary.mockImplementation(() => Promise.resolve([set('Женя', 12)]))
+    ListPeople.mockImplementation(() => Promise.resolve([]))
+    const w = await mountPeople()
+    await cardOf(w, 'Женя').find(TID('set-train')).trigger('click')
+    await settle()
+    await w.find(TID('people-name')).setValue('zhenya')
+    await w.find(TID('people-create')).trigger('click')
+    await settle()
+    expect(CreatePerson).toHaveBeenCalledWith('zhenya', 'man', 'Z-Image', 'Женя')
+  })
+
+  it('an old server: the button is disabled and says why', async () => {
+    PersonWithoutLoraStatus.mockImplementation(() => Promise.resolve('not_installed'))
+    ListPeople.mockImplementation(() => Promise.resolve([]))
+    const w = await mountPeople()
+    await w.find(TID('people-name')).setValue('zhenya')
+    expect(w.find(TID('people-create')).element.disabled).toBe(true)
+    expect(norm(w.find(TID('people-create-hint')).text())).toContain('обновите его')
+  })
+
+  it('a server error is shown', async () => {
+    CreatePerson.mockImplementation(() => Promise.reject(new Error('training: name is already used (name_taken)')))
+    ListPeople.mockImplementation(() => Promise.resolve([]))
+    const w = await mountPeople()
+    await w.find(TID('people-name')).setValue('kira_z')
+    await w.find(TID('people-create')).trigger('click')
+    await settle()
+    expect(norm(w.find(TID('people-error')).text())).toContain(t('people.err_name_taken'))
   })
 })

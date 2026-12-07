@@ -27,7 +27,7 @@ func personNames(list []serverclient.Person) string {
 	return strings.Join(out, ", ")
 }
 
-func resolvePerson(list []serverclient.Person, name string, models []string, faceSwap bool) (*generation.PersonOverride, error) {
+func resolvePerson(list []serverclient.Person, name string, models []string, faceSwap, needLora bool) (*generation.PersonOverride, error) {
 	key, ok := personKeyFor(list, name)
 	if !ok {
 		return nil, fmt.Errorf("человек %q не найден; есть: %s", name, personNames(list))
@@ -48,18 +48,26 @@ func resolvePerson(list []serverclient.Person, name string, models []string, fac
 			}
 		}
 	}
+	face := people.FaceSwapName(list, key, bases)
 	if first == "" {
+		if faceSwap && face != "" && !needLora {
+			return &generation.PersonOverride{Name: face, FaceSwap: true, FaceSwapName: face, Lora: generation.LoraOff()}, nil
+		}
 		have := make([]string, 0, len(all))
 		for b := range all {
 			have = append(have, b)
 		}
+		if len(have) == 0 {
+			if face == "" {
+				return nil, fmt.Errorf("«%s»: нет ни LoRA, ни лица для подмены (face_swap)", key)
+			}
+			return nil, fmt.Errorf("«%s»: нет LoRA для моделей этой генерации; лицо для подмены есть — снимайте с face_swap=true и person_lora=false", key)
+		}
 		return nil, fmt.Errorf("«%s»: нет LoRA для моделей этой генерации; LoRA есть для: %s", key, strings.Join(have, ", "))
 	}
 	ov := &generation.PersonOverride{Name: first, Loras: loras}
-	if faceSwap {
-		if n := people.FaceSwapName(list, key, bases); n != "" {
-			ov.FaceSwap, ov.FaceSwapName = true, n
-		}
+	if faceSwap && face != "" {
+		ov.FaceSwap, ov.FaceSwapName = true, face
 	}
 	return ov, nil
 }
@@ -71,7 +79,7 @@ func (s *Server) personList() ([]serverclient.Person, error) {
 	return allPeople(s.deps.People)
 }
 
-func (s *Server) compoundPerson(who string, gp generation.GenerateCompoundImageParams, faceSwap bool) (*generation.PersonOverride, error) {
+func (s *Server) compoundPerson(who string, gp generation.GenerateCompoundImageParams, faceSwap, useLora bool) (*generation.PersonOverride, error) {
 	var ids []int64
 	if len(gp.Steps) > 0 {
 		for _, st := range gp.Steps {
@@ -98,7 +106,11 @@ func (s *Server) compoundPerson(who string, gp generation.GenerateCompoundImageP
 	if err != nil {
 		return nil, err
 	}
-	return resolvePerson(list, who, models, faceSwap)
+	ov, err := resolvePerson(list, who, models, faceSwap, useLora)
+	if err == nil && !useLora {
+		ov.Loras, ov.Lora = nil, generation.LoraOff()
+	}
+	return ov, err
 }
 
 type pipelineLookup func(id int64) (string, []string, error)

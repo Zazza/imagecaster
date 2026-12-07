@@ -27,10 +27,11 @@ func decodeLoras(t *testing.T, raw string) []preset.LoRAEntry {
 func TestApplyPresetOverrides_PersonAddsLora(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name string
-		base string
-		ov   *PresetOverrides
-		want []preset.LoRAEntry
+		name       string
+		base       string
+		ov         *PresetOverrides
+		want       []preset.LoRAEntry
+		wantNoLora bool
 	}{
 		{
 			name: "style lora kept, person appended",
@@ -46,6 +47,18 @@ func TestApplyPresetOverrides_PersonAddsLora(t *testing.T) {
 			base: "",
 			ov:   &PresetOverrides{Person: &PersonOverride{Name: "anna_k"}},
 			want: []preset.LoRAEntry{{Name: "anna_k", Weight: 1}},
+		},
+		{
+			name: "lora off keeps the style loras untouched",
+			base: personStyleLoras,
+			ov:   &PresetOverrides{Person: &PersonOverride{Name: "zkv", FaceSwap: true, Lora: LoraOff()}},
+			want: []preset.LoRAEntry{{Name: "style-lora", Weight: 0.8}},
+		},
+		{
+			name:       "lora off without style loras",
+			base:       "",
+			ov:         &PresetOverrides{Person: &PersonOverride{Name: "face_only", Lora: LoraOff()}},
+			wantNoLora: true,
 		},
 		{
 			name: "gender person",
@@ -82,6 +95,10 @@ func TestApplyPresetOverrides_PersonAddsLora(t *testing.T) {
 
 			ApplyPresetOverrides(p, tt.ov)
 
+			if tt.wantNoLora {
+				assert.Empty(t, p.Loras)
+				return
+			}
 			assert.Equal(t, tt.want, decodeLoras(t, p.Loras))
 		})
 	}
@@ -144,6 +161,27 @@ func TestPresetOverrides_PersonFromJSON_LegacyTriggerIgnored(t *testing.T) {
 	out, err := json.Marshal(PresetOverrides{})
 	require.NoError(t, err)
 	assert.NotContains(t, string(out), "person")
+}
+
+func TestPersonOverride_LoraFlagJSON(t *testing.T) {
+	t.Parallel()
+	var off, legacy PresetOverrides
+	require.NoError(t, json.Unmarshal([]byte(`{"person":{"name":"zkv","face_swap":true,"lora":false}}`), &off))
+	require.NotNil(t, off.Person)
+	require.NotNil(t, off.Person.Lora)
+	assert.False(t, *off.Person.Lora)
+
+	require.NoError(t, json.Unmarshal([]byte(`{"person":{"name":"zkv"}}`), &legacy))
+	require.NotNil(t, legacy.Person)
+	assert.Nil(t, legacy.Person.Lora, "a payload without the flag keeps applying the LoRA")
+
+	data, err := json.Marshal(&PersonOverride{Name: "zkv"})
+	require.NoError(t, err)
+	assert.NotContains(t, string(data), "lora", "the flag is omitted when it is not set")
+
+	data, err = json.Marshal(&PersonOverride{Name: "zkv", Lora: LoraOff()})
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"name":"zkv","lora":false}`, string(data))
 }
 
 func TestPersonOverride_SameAsManualLora(t *testing.T) {

@@ -24,7 +24,7 @@ export function defaultAspects() {
 
 export function stylistPeople(list) {
   if (!Array.isArray(list)) return []
-  return list.filter(p => p?.lora && TRAIN_BASES.includes(p.base))
+  return list.filter(p => (p?.lora || p?.identity) && TRAIN_BASES.includes(p.base))
 }
 
 export function clampFrames(v) {
@@ -304,6 +304,7 @@ const form = reactive({
   targetKind: 'base',
   presetGroup: null,
   faceSwap: true,
+  useLora: true,
   facePass: false,
   faceRestoreBlend: FACE_RESTORE_DEFAULT,
   overrides: null,
@@ -382,7 +383,7 @@ export function resetStylistPlan() {
   planningPoll = null
   Object.assign(form, {
     person: '', gender: '', appearance: '', wish: '', frames: 8, themes: [],
-    aspects: defaultAspects(), garment: '', garmentIdentity: '', garmentOutfit: '', seed: '', target: '', targetKind: 'base', presetGroup: null, faceSwap: true, facePass: false, faceRestoreBlend: FACE_RESTORE_DEFAULT, overrides: null, frameSize: 'normal',
+    aspects: defaultAspects(), garment: '', garmentIdentity: '', garmentOutfit: '', seed: '', target: '', targetKind: 'base', presetGroup: null, faceSwap: true, useLora: true, facePass: false, faceRestoreBlend: FACE_RESTORE_DEFAULT, overrides: null, frameSize: 'normal',
   })
   restorePlanningOptions({})
   series.value = []
@@ -431,7 +432,7 @@ let loadedPlanningSnapshot = null
 let planTimer = null
 let lastSavedGarment = ''
 const PLAN_VERSION = 1
-const PLAN_FORM_KEYS = ['person', 'gender', 'appearance', 'wish', 'frames', 'themes', 'aspects', 'garmentIdentity', 'garmentOutfit', 'seed', 'target', 'targetKind', 'presetGroup', 'faceSwap', 'facePass', 'faceRestoreBlend', 'frameSize', 'planningMode', 'targetLocked', 'shootConcept']
+const PLAN_FORM_KEYS = ['person', 'gender', 'appearance', 'wish', 'frames', 'themes', 'aspects', 'garmentIdentity', 'garmentOutfit', 'seed', 'target', 'targetKind', 'presetGroup', 'faceSwap', 'useLora', 'facePass', 'faceRestoreBlend', 'frameSize', 'planningMode', 'targetLocked', 'shootConcept']
 
 export function planSnapshot() {
   const f = {}
@@ -911,7 +912,7 @@ export function useStylistPlan() {
     }
   }
 
-  async function shoot(canFaceSwap, lora) {
+  async function shoot(canFaceSwap, skipLora = false) {
     if (shooting.value || planning.value || regenerating.value >= 0 || !series.value.length) return []
     shooting.value = true
     error.value = ''
@@ -936,7 +937,8 @@ export function useStylistPlan() {
       checkPlanFrameCount(series.value, clampFrames(form.frames))
       const seed = parseSeedInput(form.seed)
       const req = {
-        person: lora || form.person,
+        person: form.person,
+        ...(skipLora ? { no_lora: true } : {}),
         appearance: form.appearance,
         garment: form.garment,
         garment_outfit: outfitEn,

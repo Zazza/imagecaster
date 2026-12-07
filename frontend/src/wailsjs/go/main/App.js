@@ -82,6 +82,10 @@ export function CreateHiresProfile(arg1) {
   return window['go']['main']['App']['CreateHiresProfile'](arg1);
 }
 
+export function CreatePerson(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['CreatePerson'](arg1, arg2, arg3, arg4);
+}
+
 export function CreatePreset(arg1) {
   return window['go']['main']['App']['CreatePreset'](arg1);
 }
@@ -480,6 +484,10 @@ export function PersonSetSummary() {
 
 export function PersonSetThumb(arg1) {
   return window['go']['main']['App']['PersonSetThumb'](arg1);
+}
+
+export function PersonWithoutLoraStatus() {
+  return window['go']['main']['App']['PersonWithoutLoraStatus']();
 }
 
 export function PickPeopleFolder() {

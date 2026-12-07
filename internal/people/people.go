@@ -43,6 +43,7 @@ type API interface {
 	UploadIdentity(ctx context.Context, name string, photos []string) (*serverclient.Person, error)
 	TrainingBases(ctx context.Context) ([]string, error)
 	RollbackPerson(ctx context.Context, name string) (*serverclient.Person, error)
+	CreatePerson(ctx context.Context, name, gender, base, display string) (*serverclient.Person, error)
 }
 
 type Service struct {
@@ -180,16 +181,15 @@ func (s *Service) AddIdentity(ctx context.Context, folder, name string) (*server
 }
 
 type TrainSetRequest struct {
-	Folder    string
-	NewFolder string
-	Name      string
-	Display   string
-	Gender    string
-	Base      string
-	Mode      string
-	Hold      bool
-	Replace   bool
-	PhotosAt  *time.Time
+	Folder   string
+	Name     string
+	Display  string
+	Gender   string
+	Base     string
+	Mode     string
+	Hold     bool
+	Replace  bool
+	PhotosAt *time.Time
 }
 
 func (s *Service) TrainSet(ctx context.Context, r TrainSetRequest) (*serverclient.TrainJob, error) {
@@ -200,13 +200,7 @@ func (s *Service) TrainSet(ctx context.Context, r TrainSetRequest) (*serverclien
 	if err != nil {
 		return nil, err
 	}
-	var fresh []string
-	if r.NewFolder != "" {
-		if fresh, err = listPhotos(r.NewFolder); err != nil {
-			return nil, err
-		}
-	}
-	if n := len(photos) + len(fresh); n < MinPhotos || n > MaxPhotos {
+	if n := len(photos); n < MinPhotos || n > MaxPhotos {
 		return nil, fmt.Errorf("%w: найдено %d", ErrPhotoCount, n)
 	}
 	id := s.installID()
@@ -221,10 +215,17 @@ func (s *Service) TrainSet(ctx context.Context, r TrainSetRequest) (*serverclien
 		DisplayReplace: r.Replace,
 		Hold:           r.Hold,
 		Photos:         photos,
-		NewPhotos:      fresh,
 		Mode:           r.Mode,
 		PhotosAt:       r.PhotosAt,
 	})
+}
+
+func (s *Service) Create(ctx context.Context, name, gender, base, display string) (*serverclient.Person, error) {
+	if !s.local() {
+		return nil, ErrNotLocal
+	}
+	name = strings.ToLower(strings.TrimSpace(name))
+	return s.api.CreatePerson(ctx, name, gender, base, strings.Join(strings.Fields(display), " "))
 }
 
 func (s *Service) Rollback(ctx context.Context, name string) (*serverclient.Person, error) {

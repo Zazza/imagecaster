@@ -126,7 +126,7 @@ export function useStylistCollection() {
     })
   }
 
-  async function start(canFaceSwap, person) {
+  async function start(canFaceSwap, person, skipLora = false) {
     if (preparing.value) return
     return guard(async () => {
       const snapshot = clone(plan.form)
@@ -140,6 +140,7 @@ export function useStylistCollection() {
         garment: snapshot.garment, garment_outfit: snapshot.garment ? await garmentOutfitEnglish(snapshot.garmentOutfit) : '',
         size: snapshot.frameSize, face_swap: !!canFaceSwap, face_pass: !!snapshot.facePass,
         face_restore_blend: snapshot.faceRestoreBlend, overrides: snapshot.targetLocked ? clone(snapshot.overrides) : null,
+        ...(skipLora ? { no_lora: true } : {}),
       }
       const seed = parseSeedInput(snapshot.seed)
       if (seed != null) shoot.seed = seed

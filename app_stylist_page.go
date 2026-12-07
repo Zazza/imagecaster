@@ -73,6 +73,7 @@ type shootTarget struct {
 	loras        map[string]string
 	faceSwapName string
 	promptBase   string
+	noLora       bool
 }
 
 func resolveShootTarget(all []serverclient.Person, pipes stylistPipelines, req StylistShootRequest) (*shootTarget, error) {
@@ -107,20 +108,44 @@ func resolveShootTarget(all []serverclient.Person, pipes stylistPipelines, req S
 				loras[b] = l
 			}
 		}
-		if len(loras) == 0 {
+		if len(loras) == 0 && !req.NoLora {
 			return nil, fmt.Errorf("«%s»: нет LoRA ни для одного шага пайплайна «%s»", key, title)
 		}
-		t := &shootTarget{person: mine[0], pipeline: req.Pipeline, pipelineName: title, loras: loras}
+		t := &shootTarget{person: pickShootPerson(mine, key, all), pipeline: req.Pipeline, pipelineName: title, loras: loras, noLora: req.NoLora}
+		if req.NoLora {
+			t.loras = nil
+		}
 		if generation.ProseModels(models) {
 			t.promptBase = generation.ModelBase(models[0])
 		}
 		if req.FaceSwap {
 			t.faceSwapName = people.FaceSwapName(all, key, bases)
+			if t.faceSwapName == "" && req.NoLora {
+				return nil, fmt.Errorf("у «%s» нет лица для подмены — добавьте его на странице «Люди» или снимайте без подмены", key)
+			}
 		}
 		return t, nil
 	}
 	if req.Preset > 0 {
 		return presetShootTarget(all, mine, key, pipes, req)
+	}
+	if req.NoLora {
+		base := req.Base
+		if base == "" {
+			base = people.BaseOf(pickShootPerson(mine, key, all))
+		}
+		m, ok := stylist.Models[base]
+		if !ok {
+			return nil, fmt.Errorf("модель %s — съёмка умеет только Z-Image, Moss-Image, SDXL, Flux.2 и Flux.1", base)
+		}
+		t := &shootTarget{person: pickShootPerson(mine, key, all), base: base, model: m.Model, promptBase: base, noLora: true}
+		if req.FaceSwap {
+			t.faceSwapName = people.IdentityName(all, key)
+			if t.faceSwapName == "" {
+				return nil, fmt.Errorf("у «%s» нет лица для подмены — добавьте его на странице «Люди» или снимайте без подмены", key)
+			}
+		}
+		return t, nil
 	}
 	var picked *serverclient.Person
 	switch {
@@ -148,16 +173,35 @@ func resolveShootTarget(all []serverclient.Person, pipes stylistPipelines, req S
 		}
 		return nil, fmt.Errorf("«%s»: несколько LoRA (%s) — выберите модель", key, strings.Join(bases, ", "))
 	}
+	if picked.Lora == "" {
+		return nil, fmt.Errorf("у «%s» нет LoRA под %s — снимайте со снятой галочкой «Применять LoRA» или обучите её на странице «Люди»", key, people.BaseOf(*picked))
+	}
 	m, ok := stylist.Models[people.BaseOf(*picked)]
-	if !ok || picked.Lora == "" {
+	if !ok {
 		return nil, fmt.Errorf("LoRA %q обучена под %s — съёмка умеет только Z-Image, Moss-Image, SDXL, Flux.2 и Flux.1", picked.Name, picked.Base)
 	}
 	t := &shootTarget{person: *picked, base: people.BaseOf(*picked), model: m.Model, lora: picked.Lora}
 	t.promptBase = t.base
-	if req.FaceSwap && picked.Identity {
-		t.faceSwapName = picked.Name
+	if req.FaceSwap {
+		t.faceSwapName = people.FaceSwapName(all, key, []string{t.base})
 	}
 	return t, nil
+}
+
+func pickShootPerson(mine []serverclient.Person, key string, all []serverclient.Person) serverclient.Person {
+	if n := people.IdentityName(all, key); n != "" {
+		for _, p := range mine {
+			if p.Name == n {
+				return p
+			}
+		}
+	}
+	for _, p := range mine {
+		if _, ok := stylist.Models[people.BaseOf(p)]; ok {
+			return p
+		}
+	}
+	return mine[0]
 }
 
 func presetShootTarget(all, mine []serverclient.Person, key string, pipes stylistPipelines, req StylistShootRequest) (*shootTarget, error) {
@@ -170,6 +214,19 @@ func presetShootTarget(all, mine []serverclient.Person, key string, pipes stylis
 		return nil, fmt.Errorf("пресет: %w", err)
 	}
 	b := generation.ModelBase(model)
+	if _, ok := stylist.Models[b]; !ok {
+		return nil, fmt.Errorf("пресет «%s» на %s — съёмка умеет только Z-Image, Moss-Image, SDXL, Flux.2 и Flux.1", title, b)
+	}
+	if req.NoLora {
+		t := &shootTarget{person: pickShootPerson(mine, key, all), base: b, model: model, preset: req.Preset, presetName: title, promptBase: b, noLora: true}
+		if req.FaceSwap {
+			t.faceSwapName = people.IdentityName(all, key)
+			if t.faceSwapName == "" {
+				return nil, fmt.Errorf("у «%s» нет лица для подмены — добавьте его на странице «Люди» или снимайте без подмены", key)
+			}
+		}
+		return t, nil
+	}
 	var picked *serverclient.Person
 	for i := range mine {
 		if b != "" && people.BaseOf(mine[i]) == b && mine[i].Lora != "" {
@@ -179,12 +236,9 @@ func presetShootTarget(all, mine []serverclient.Person, key string, pipes stylis
 	if picked == nil {
 		return nil, fmt.Errorf("«%s»: нет LoRA под модель пресета «%s»", key, title)
 	}
-	if _, ok := stylist.Models[b]; !ok {
-		return nil, fmt.Errorf("пресет «%s» на %s — съёмка умеет только Z-Image, Moss-Image, SDXL, Flux.2 и Flux.1", title, b)
-	}
 	t := &shootTarget{person: *picked, base: b, model: model, lora: picked.Lora, preset: req.Preset, presetName: title, promptBase: b}
-	if req.FaceSwap && picked.Identity {
-		t.faceSwapName = picked.Name
+	if req.FaceSwap {
+		t.faceSwapName = people.FaceSwapName(all, key, []string{b})
 	}
 	return t, nil
 }
@@ -218,6 +272,7 @@ type StylistShootRequest struct {
 	FacePass         bool                        `json:"face_pass,omitempty"`
 	FaceRestoreBlend *float64                    `json:"face_restore_blend,omitempty"`
 	Person           string                      `json:"person"`
+	NoLora           bool                        `json:"no_lora,omitempty"`
 	Appearance       string                      `json:"appearance"`
 	Garment          string                      `json:"garment"`
 	GarmentOutfit    string                      `json:"garment_outfit"`
@@ -538,6 +593,10 @@ func stylistShoot(ctx context.Context, peopleSvc stylistPeople, pipes stylistPip
 	if viaPreset {
 		promptLora, personLora = "", target.lora
 	}
+	facePass := req.FacePass
+	if target.noLora {
+		promptLora, personLora, facePass = "", "", false
+	}
 	compose := stylist.FramePrompt
 	if target.preset > 0 || target.pipeline > 0 {
 		compose = stylist.StyledFramePrompt
@@ -561,7 +620,7 @@ func stylistShoot(ctx context.Context, peopleSvc stylistPeople, pipes stylistPip
 				Index:  i + 1, Total: total,
 				GarmentBase64: garment, Outfit: outfit, Wear: sh.Wear,
 				FaceSwap: target.faceSwapName != "",
-				FacePass: req.FacePass, FaceRestoreBlend: req.FaceRestoreBlend,
+				FacePass: facePass, FaceRestoreBlend: req.FaceRestoreBlend,
 				Pipeline: target.pipeline, PipelineName: target.pipelineName,
 				PersonLoras: target.loras, FaceSwapName: target.faceSwapName,
 				ToFolder: true,

@@ -218,6 +218,35 @@ func (a *App) AddPersonIdentity(folder, name string) (*serverclient.Person, erro
 	return p, err
 }
 
+func (a *App) CreatePerson(name, gender, base, display string) (*serverclient.Person, error) {
+	if a.serverClient.GetBaseURL() == "" {
+		return nil, errors.New("сервер Imagecaster не настроен")
+	}
+	ctx, cancel := a.peopleCtx(peopleCallTimeout)
+	defer cancel()
+	p, err := a.peopleSvc().Create(ctx, name, gender, base, display)
+	if err != nil {
+		a.log.Warn("people: create %q: %s", name, err)
+	}
+	return p, err
+}
+
+func (a *App) PersonWithoutLoraStatus() string {
+	if a.serverClient.GetBaseURL() == "" {
+		return "no_server"
+	}
+	info, err := serverclient.Probe(a.serverClient.GetBaseURL())
+	if err != nil {
+		return "unreachable"
+	}
+	for _, f := range info.Features {
+		if f == "person_without_lora" {
+			return "ok"
+		}
+	}
+	return "not_installed"
+}
+
 func (a *App) FaceSwapStatus() string {
 	if a.serverClient.GetBaseURL() == "" {
 		return "no_server"

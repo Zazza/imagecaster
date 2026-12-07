@@ -111,7 +111,11 @@ func registerCompoundTools(s *Server) {
 				gp.HiresProfileID = hid
 			}
 			if who := strings.TrimSpace(argString(args, "person")); who != "" {
-				ov, err := s.compoundPerson(who, gp, argBool(args, "face_swap"))
+				useLora := true
+				if v, ok := args["person_lora"].(bool); ok {
+					useLora = v
+				}
+				ov, err := s.compoundPerson(who, gp, argBool(args, "face_swap"), useLora)
 				if err != nil {
 					return "", err
 				}

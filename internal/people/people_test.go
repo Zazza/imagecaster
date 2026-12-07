@@ -53,6 +53,19 @@ type fakeAPI struct {
 	identityName   string
 	identityPhotos []string
 	identityErr    error
+
+	created   [][4]string
+	createErr error
+}
+
+func (f *fakeAPI) CreatePerson(_ context.Context, name, gender, base, display string) (*serverclient.Person, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.created = append(f.created, [4]string{name, gender, base, display})
+	if f.createErr != nil {
+		return nil, f.createErr
+	}
+	return &serverclient.Person{Name: name, Gender: gender, Base: base, DisplayName: display}, nil
 }
 
 func (f *fakeAPI) UploadIdentity(_ context.Context, name string, photos []string) (*serverclient.Person, error) {
@@ -112,7 +125,7 @@ func (f *fakeAPI) TrainingBases(_ context.Context) ([]string, error) {
 func (f *fakeAPI) totalCalls() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return len(f.submits) + len(f.jobsClients) + len(f.cancels) + f.peopleCalls + len(f.deletes) + f.basesCalls
+	return len(f.submits) + len(f.jobsClients) + len(f.cancels) + f.peopleCalls + len(f.deletes) + f.basesCalls + len(f.created)
 }
 
 func clearProxyEnv(t *testing.T) {

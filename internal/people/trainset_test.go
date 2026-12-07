@@ -100,14 +100,13 @@ func TestMaxPhotos_IdentityBoundary(t *testing.T) {
 
 func TestTrainSet_NotLocalSendsNothing(t *testing.T) {
 	clearProxyEnv(t)
-	oldDir, newDir := t.TempDir(), t.TempDir()
-	makePhotos(t, oldDir, 12)
-	makePhotos(t, newDir, 4)
+	dir := t.TempDir()
+	makePhotos(t, dir, 12)
 	api := &fakeAPI{submitJob: &serverclient.TrainJob{ID: "j1"}}
 	s := New(api, func() string { return "http://8.8.8.8:8080" }, func() string { return "inst-1" })
 
 	job, err := s.TrainSet(context.Background(), TrainSetRequest{
-		Folder: oldDir, NewFolder: newDir, Name: "anna", Gender: "woman", Base: "Z-Image", Mode: "continue",
+		Folder: dir, Name: "anna", Gender: "woman", Base: "Z-Image", Mode: "retrain",
 	})
 
 	require.Error(t, err)
@@ -119,33 +118,24 @@ func TestTrainSet_NotLocalSendsNothing(t *testing.T) {
 func TestTrainSet_PhotoCount(t *testing.T) {
 	tests := []struct {
 		name    string
-		oldN    int
-		newN    int
+		n       int
 		wantErr bool
 	}{
-		{name: "10 old, no new folder", oldN: 10, newN: -1},
-		{name: "9 old, no new folder", oldN: 9, newN: -1, wantErr: true},
-		{name: "6 old + 4 new = 10", oldN: 6, newN: 4},
-		{name: "5 old + 4 new = 9", oldN: 5, newN: 4, wantErr: true},
-		{name: "60 old + 40 new = 100", oldN: 60, newN: 40},
-		{name: "60 old + 41 new = 101", oldN: 60, newN: 41, wantErr: true},
-		{name: "101 old", oldN: 101, newN: -1, wantErr: true},
-		{name: "empty both", oldN: 0, newN: 0, wantErr: true},
+		{name: "10 photos", n: 10},
+		{name: "9 photos", n: 9, wantErr: true},
+		{name: "100 photos", n: 100},
+		{name: "101 photos", n: 101, wantErr: true},
+		{name: "empty", n: 0, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			clearProxyEnv(t)
-			oldDir := t.TempDir()
-			makePhotos(t, oldDir, tt.oldN)
-			newDir := ""
-			if tt.newN >= 0 {
-				newDir = t.TempDir()
-				makePhotos(t, newDir, tt.newN)
-			}
+			dir := t.TempDir()
+			makePhotos(t, dir, tt.n)
 			api := &fakeAPI{submitJob: &serverclient.TrainJob{ID: "j1"}}
 
 			job, err := newLocalService(api).TrainSet(context.Background(), TrainSetRequest{
-				Folder: oldDir, NewFolder: newDir, Name: "anna", Gender: "woman", Base: "Z-Image", Mode: "continue",
+				Folder: dir, Name: "anna", Gender: "woman", Base: "Z-Image", Mode: "retrain",
 			})
 
 			if tt.wantErr {
@@ -162,34 +152,48 @@ func TestTrainSet_PhotoCount(t *testing.T) {
 	}
 }
 
+func TestCreate(t *testing.T) {
+	t.Run("not local sends nothing", func(t *testing.T) {
+		clearProxyEnv(t)
+		api := &fakeAPI{}
+		s := New(api, func() string { return "http://8.8.8.8:8080" }, func() string { return "inst-1" })
+		p, err := s.Create(context.Background(), "Anna", "woman", "", "Аня")
+		require.Error(t, err)
+		assert.True(t, errors.Is(err, ErrNotLocal))
+		assert.Nil(t, p)
+		assert.Zero(t, api.totalCalls())
+	})
+	t.Run("passes normalised fields and keeps the server error", func(t *testing.T) {
+		clearProxyEnv(t)
+		api := &fakeAPI{createErr: errors.New("training: name is already used (name_taken)")}
+		p, err := newLocalService(api).Create(context.Background(), "  Anna ", "woman", "Moss-Image", "  Аня   Петрова ")
+		require.EqualError(t, err, "training: name is already used (name_taken)")
+		assert.Nil(t, p)
+		require.Equal(t, [][4]string{{"anna", "woman", "Moss-Image", "Аня Петрова"}}, api.created)
+	})
+}
+
 func TestTrainSet_SubmitsRequest(t *testing.T) {
 	tests := []struct {
 		name    string
 		mode    string
-		newN    int
 		hold    bool
 		display string
 		want    string
 	}{
-		{name: "continue with new photos", mode: "continue", newN: 4, display: "Анна   Мария", want: "Анна Мария"},
-		{name: "empty mode, no new folder", mode: "", newN: -1, hold: true, display: "Анна", want: "Анна"},
-		{name: "new mode", mode: "new", newN: 3, display: "Анна \t Мария", want: "Анна Мария"},
+		{name: "retrain", mode: "retrain", display: "Анна   Мария", want: "Анна Мария"},
+		{name: "empty mode", mode: "", hold: true, display: "Анна", want: "Анна"},
+		{name: "full", mode: "full", display: "Анна \t Мария", want: "Анна Мария"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			clearProxyEnv(t)
 			oldDir := t.TempDir()
 			wantOld := makePhotos(t, oldDir, 10)
-			newDir := ""
-			var wantNew []string
-			if tt.newN >= 0 {
-				newDir = t.TempDir()
-				wantNew = makePhotos(t, newDir, tt.newN)
-			}
 			api := &fakeAPI{submitJob: &serverclient.TrainJob{ID: "j7", Status: "queued"}}
 
 			job, err := newLocalService(api).TrainSet(context.Background(), TrainSetRequest{
-				Folder: oldDir, NewFolder: newDir, Name: "Anna", Display: tt.display,
+				Folder: oldDir, Name: "Anna", Display: tt.display,
 				Gender: "woman", Base: "Z-Image", Mode: tt.mode, Hold: tt.hold,
 			})
 
@@ -207,11 +211,6 @@ func TestTrainSet_SubmitsRequest(t *testing.T) {
 			assert.Equal(t, tt.mode, req.Mode)
 			assert.Equal(t, tt.hold, req.Hold)
 			assert.ElementsMatch(t, wantOld, req.Photos)
-			if len(wantNew) > 0 {
-				assert.ElementsMatch(t, wantNew, req.NewPhotos)
-			} else {
-				assert.Empty(t, req.NewPhotos)
-			}
 		})
 	}
 }

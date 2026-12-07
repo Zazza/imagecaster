@@ -154,6 +154,7 @@ func unknownPerson(list []serverclient.Person, name string) error {
 type shootPlan struct {
 	name     string
 	person   serverclient.Person
+	useLora  bool
 	m        shootModel
 	shots    []string
 	prompts  []string
@@ -211,13 +212,20 @@ func planShoot(people StylistPeople, eng StylistEngine, args map[string]any, pip
 	if err != nil {
 		return nil, err
 	}
-	person, label, tgt, err := shootTarget(all, name, strings.TrimSpace(argString(args, "base")), int64(argInt(args, "pipeline")), pipes, optBool(args, "face_swap", false))
+	useLora := true
+	if v, ok := args["person_lora"].(bool); ok {
+		useLora = v
+	}
+	person, label, tgt, err := shootTarget(all, name, strings.TrimSpace(argString(args, "base")), int64(argInt(args, "pipeline")), pipes, optBool(args, "face_swap", false), useLora)
 	if err != nil {
 		return nil, err
 	}
 	m := shootModels[person.Base]
+	if !useLora && tgt.base != "" {
+		m = shootModels[tgt.base]
+	}
 	plan := &shootPlan{
-		label: label, pipeline: tgt.pipeline, pipeName: tgt.name, loras: tgt.loras, swapName: tgt.swap,
+		label: label, pipeline: tgt.pipeline, pipeName: tgt.name, loras: tgt.loras, swapName: tgt.swap, useLora: useLora,
 		name: person.Name, person: person, m: m, shots: shots, seed: optInt(args, "seed"),
 		garment: garment, ge: ge, outfit: strings.TrimSpace(look.Outfit), refineOn: optBool(args, "face_pass", false),
 		faceSwap: optBool(args, "face_swap", false), w: shootWidth, h: shootHeight,
@@ -226,8 +234,14 @@ func planShoot(people StylistPeople, eng StylistEngine, args map[string]any, pip
 		plan.w, plan.h = shootHeight, shootWidth
 	}
 	promptBase, promptLora := personBase(person), person.Lora
+	if plan.pipeline > 0 || !useLora {
+		promptLora = ""
+	}
 	if plan.pipeline > 0 {
-		promptBase, promptLora = tgt.base, ""
+		promptBase = tgt.base
+	}
+	if !useLora && tgt.base != "" {
+		promptBase = tgt.base
 	}
 	if stylist.Prose(promptBase) {
 		appearance = stylist.WithSubject(appearance, person.Gender)
@@ -495,7 +509,7 @@ func registerShootTools(s *Server) {
 	s.Register(Tool{
 		Name: "stylist_people",
 		Description: "Стилист: обученные люди на сервере по Имени (name — Имя человека или имя LoRA, если Имя не задано; base и created_at — его первой LoRA; gender; loras — его LoRA: lora, base — модель, face — есть лицо для подмены; pipelines — пайплайны приложения, где хотя бы один шаг на модели с его LoRA: id, name, steps, steps_with_lora), только под модели, с которыми умеет stylist_shoot. " +
-			"Спроси человека, кого снимать (по Имени) и на чём — модель (base) или пайплайн; сам не выбирай. Пусто — LoRA нет, работай правкой фото stylist_try.",
+			"identity — есть лицо для подмены (face_swap), loras может быть пустым: человек без LoRA снимается только с person_lora=false и face_swap=true. Спроси человека, кого снимать (по Имени) и на чём — модель (base) или пайплайн; сам не выбирай. Пусто — людей нет, работай правкой фото stylist_try.",
 		InputSchema: props(map[string]any{}),
 		Handler: func(s *Server, args map[string]any) (string, error) {
 			peopleSvc, _, _, _, _, err := s.shootDeps()
@@ -513,11 +527,20 @@ func registerShootTools(s *Server) {
 				key := people.Key(p)
 				lora := map[string]any{"lora": p.Name, "base": p.Base, "face": p.Identity, "created_at": p.CreatedAt}
 				if i, ok := idx[strings.ToLower(key)]; ok {
-					out[i]["loras"] = append(out[i]["loras"].([]map[string]any), lora)
+					if p.Lora != "" {
+						out[i]["loras"] = append(out[i]["loras"].([]map[string]any), lora)
+					}
+					if p.Identity {
+						out[i]["identity"] = true
+					}
 					continue
 				}
 				idx[strings.ToLower(key)] = len(out)
-				out = append(out, map[string]any{"name": key, "base": p.Base, "gender": p.Gender, "created_at": p.CreatedAt, "loras": []map[string]any{lora}})
+				loras := []map[string]any{}
+				if p.Lora != "" {
+					loras = append(loras, lora)
+				}
+				out = append(out, map[string]any{"name": key, "base": p.Base, "gender": p.Gender, "created_at": p.CreatedAt, "loras": loras, "identity": p.Identity})
 			}
 			for _, o := range out {
 				o["pipelines"] = s.personPipelines(list, o["name"].(string))
@@ -536,6 +559,7 @@ func registerShootTools(s *Server) {
 			"look — образ, как у stylist_try (одежда подробно: тип, силуэт, длина, вырез, рукава, ткань, цвет, принт, застёжки). shots — до 6 поз/ракурсов по-английски, по кадру на каждый (пусто — 4: спереди, вполоборота, сбоку, со спины); look и appearance одинаковы для всей серии, чтобы вещь была одна. background — фон (по умолчанию светлая студия). " +
 			"face_pass=true — после генерации кадра лицо перерисовывается вторым проходом img2img с той же LoRA (крупный режим), серия идёт дольше; у каждого кадра поле face_pass: done | off | skipped:<причина>. " +
 			"face_swap=true — последним шагом лицо на кадре подменяется лицом человека (нужно лицо для подмены на странице «Люди» приложения и модели подмены на сервере); у кадра поле face_swap: done | off | skipped:<причина> (кадр без подмены). " +
+			"person_lora=false — без LoRA человека: кадр рисует модель в чистом виде (LoRA человека на Moss портит свет и фактуру), а лицо ставится подменой; годится и для человека без LoRA (в stylist_people у него face без loras). Что выбрать, решает человек. " +
 			"garment_path — фото вещи: на каждый кадр её надевает правка Klein по фото (стороны, которых нет на фото, модель дорисует сама), затем идёт проход лица; поле garment у кадра — done | skipped:<причина> (кадр без вещи), +6–11 с на кадр. Годится для 1–2 вещей; комплект из 3+ предметов примерка НЕ ТЯНЕТ (Klein калечит пропорции на любой базе) — такой лук опиши текстом подробно по каждой вещи (цвет/ткань/фасон с фото через локальную vision), без garment_path. Фото вещи лучше давать НА ЧЕЛОВЕКЕ. Цвет/узор/ткань текстом НЕ описывать — вещь с фото; но СТРУКТУРУ комплекта перечислять ВСЕ предметы поимённо, включая мелочи (a headscarf, stockings, a belt) — неназванный предмет Klein не переносит; если состав неясен — спроси у человека до съёмки. " +
 			"Кадры не рисуются сразу: каждый ставится заданием в очередь приложения Imagecaster (там прогресс, «осталось», пауза и отмена; приложение закрыто — начнёт при запуске). Ответ: jobs — номера заданий по порядку кадров; готовность, id кадров в сессии, face_pass, face_swap и garment — stylist_shoot_status(job_ids). Скажи человеку, что серия идёт в приложении, и проверяй статус, когда он спросит или через пару минут. Картинок и путей нет.",
 		InputSchema: props(map[string]any{
@@ -551,6 +575,7 @@ func registerShootTools(s *Server) {
 			"orientation":  prop("ориентация кадра: portrait (по умолчанию) или landscape (1536×1024); подбирай по позам сам: лёжа/полёжа и широкие композиции — landscape, стоя/крупные планы — portrait", "string"),
 			"face_pass":    prop("перерисовка лица вторым проходом, по умолчанию false (A/B 2026-11-18: сходство не улучшает, только сглаживает кожу); true — включить", "boolean"),
 			"face_swap":    prop("подмена лица лицом человека последним шагом кадра, по умолчанию false", "boolean"),
+			"person_lora":  prop("применять LoRA человека, по умолчанию true; false — кадр рисует модель без LoRA человека (стиль чище, тело и лицо от модели), лицо подменяется через face_swap; base тогда — любая модель из Z-Image, Moss-Image, SDXL, Flux.2, Flux.1", "boolean"),
 		}, "person", "appearance"),
 		Handler: func(s *Server, args map[string]any) (string, error) {
 			people, shooter, sessions, eng, refiner, err := s.shootDeps()
@@ -569,6 +594,17 @@ func registerShootTools(s *Server) {
 	})
 }
 
+func pickShootCard(mine []serverclient.Person, key string, all []serverclient.Person) serverclient.Person {
+	if n := people.IdentityName(all, key); n != "" {
+		for _, p := range mine {
+			if p.Name == n {
+				return p
+			}
+		}
+	}
+	return mine[0]
+}
+
 type shootPipeTarget struct {
 	base     string
 	pipeline int64
@@ -577,7 +613,7 @@ type shootPipeTarget struct {
 	swap     string
 }
 
-func shootTarget(all []serverclient.Person, name, base string, pipeline int64, pipes pipelineLookup, faceSwap bool) (serverclient.Person, string, shootPipeTarget, error) {
+func shootTarget(all []serverclient.Person, name, base string, pipeline int64, pipes pipelineLookup, faceSwap, useLora bool) (serverclient.Person, string, shootPipeTarget, error) {
 	supported := onlySupported(all)
 	key, ok := personKeyFor(supported, name)
 	if !ok {
@@ -597,7 +633,7 @@ func shootTarget(all []serverclient.Person, name, base string, pipeline int64, p
 		if err != nil {
 			return serverclient.Person{}, "", shootPipeTarget{}, err
 		}
-		ov, err := resolvePerson(supported, name, models, faceSwap)
+		ov, err := resolvePerson(supported, name, models, faceSwap, useLora)
 		if err != nil {
 			return serverclient.Person{}, "", shootPipeTarget{}, err
 		}
@@ -614,7 +650,20 @@ func shootTarget(all []serverclient.Person, name, base string, pipeline int64, p
 		return person, key, t, nil
 	}
 	if p, ok := pickByBase(mine, name, base); ok {
-		return p, key, shootPipeTarget{}, nil
+		if p.Lora == "" {
+			if useLora {
+				return serverclient.Person{}, "", shootPipeTarget{}, fmt.Errorf("«%s»: у человека нет LoRA — снимайте с person_lora=false (лицо ставится подменой face_swap=true)", key)
+			}
+			return p, key, shootPipeTarget{}, nil
+		}
+		if useLora {
+			return p, key, shootPipeTarget{}, nil
+		}
+	}
+	if !useLora && base != "" {
+		if _, ok := shootModels[base]; ok {
+			return pickShootCard(mine, key, supported), key, shootPipeTarget{base: base}, nil
+		}
 	}
 	bases := make([]string, 0, len(mine))
 	for _, p := range mine {

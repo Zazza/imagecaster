@@ -114,6 +114,24 @@ func TestGenerateCompoundImage_PersonPerStep(t *testing.T) {
 			wantEvents: []string{"step", "step", "step"},
 			wantImage:  "img-s3",
 		},
+		{
+			name:        "lora off: swap only, no person lora on any step",
+			person:      &PersonOverride{Name: "face_only", FaceSwap: true, FaceSwapName: "face_only", Lora: LoraOff()},
+			wantLoras:   []map[string]string{{}, {"film": "0.55"}, {"grain": "0.3"}},
+			wantSwaps:   []faceSwapCall{{img: "img-s3", person: "face_only", blend: faceSwapBlend}},
+			wantEvents:  []string{"step", "step", "step", "swap"},
+			wantImage:   "img-swapped",
+			wantSwapRes: FaceSwapDone,
+		},
+		{
+			name:        "lora off wins over a filled lora map",
+			person:      &PersonOverride{Name: "nat_z", Loras: natasha, FaceSwap: true, FaceSwapName: "nat_z", Lora: LoraOff()},
+			wantLoras:   []map[string]string{{}, {"film": "0.55"}, {"grain": "0.3"}},
+			wantSwaps:   []faceSwapCall{{img: "img-s3", person: "nat_z", blend: faceSwapBlend}},
+			wantEvents:  []string{"step", "step", "step", "swap"},
+			wantImage:   "img-swapped",
+			wantSwapRes: FaceSwapDone,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -177,7 +177,7 @@ describe('People page: training with a taken Name', () => {
   })
 })
 
-describe('Stylist: «Снять» sends the LoRA name of the chosen model', () => {
+describe('Stylist: «Снять» sends the person and the chosen model', () => {
   const BASE = {
     version: 1,
     themes: [{ id: 'beach', name: 'Пляж' }],
@@ -206,9 +206,9 @@ describe('Stylist: «Снять» sends the LoRA name of the chosen model', () =
   })
 
   it.each([
-    ['Flux.1', 'natasha_curated_flux1'],
-    ['Moss', 'natasha_curated_moss'],
-  ])('model %s → person %s', async (label, lora) => {
+    ['Flux.1', 'base:Flux.1'],
+    ['Moss', 'base:Moss-Image'],
+  ])('model %s → target %s, the person is the Name', async (label, targetId) => {
     const w = mount(StylistPage)
     await settle()
     const persons = w.findAll(`${tid('stylist-person')} option`)
@@ -222,6 +222,32 @@ describe('Stylist: «Снять» sends the LoRA name of the chosen model', () =
     await w.find(tid('stylist-shoot')).trigger('click')
     await settle()
     expect(StylistShoot).toHaveBeenCalledTimes(1)
-    expect(StylistShoot.mock.calls[0][0].person).toBe(lora)
+    const req = StylistShoot.mock.calls[0][0]
+    expect(req.person).toBe('Наташа')
+    expect(req.base).toBe(targetId.slice(5))
+    expect(req.no_lora).toBeUndefined()
+  })
+
+  it('LoRA switched off: no_lora is sent and every supported model is offered', async () => {
+    const w = mount(StylistPage)
+    await settle()
+    const use = w.find(tid('stylist-use-lora'))
+    expect(use.exists()).toBe(true)
+    expect(use.element.checked).toBe(true)
+    await use.setValue(false)
+    await settle()
+    const targets = w.find(tid('stylist-target')).findAll('option').map(o => o.text())
+    for (const label of ['Flux.1', 'Moss', 'SDXL', 'Z-Image', 'Flux.2']) expect(targets.some(x => x.includes(label))).toBe(true)
+    await w.find(tid('stylist-target')).setValue('base:SDXL')
+    await settle()
+    await w.find(tid('stylist-plan')).trigger('click')
+    await settle()
+    await w.find(tid('stylist-shoot')).trigger('click')
+    await settle()
+    expect(StylistShoot).toHaveBeenCalledTimes(1)
+    const req = StylistShoot.mock.calls[0][0]
+    expect(req.person).toBe('Наташа')
+    expect(req.base).toBe('SDXL')
+    expect(req.no_lora).toBe(true)
   })
 })

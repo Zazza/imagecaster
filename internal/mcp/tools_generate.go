@@ -56,14 +56,18 @@ func registerGenerateTools(s *Server) {
 					if overrides.ModelName != nil && *overrides.ModelName != "" {
 						model = *overrides.ModelName
 					}
-					ov, err := resolvePerson(list, overrides.Person.Name, []string{model}, overrides.Person.FaceSwap)
+					useLora := overrides.Person.Lora == nil || *overrides.Person.Lora
+					ov, err := resolvePerson(list, overrides.Person.Name, []string{model}, overrides.Person.FaceSwap, useLora)
 					if err != nil && modelBaseOf(model) == "" && slices.ContainsFunc(list, func(p serverclient.Person) bool { return p.Name == overrides.Person.Name }) {
 						ov, err = &generation.PersonOverride{Name: overrides.Person.Name, FaceSwap: overrides.Person.FaceSwap}, nil
+						if !useLora {
+							ov.Lora = generation.LoraOff()
+						}
 					}
 					if err != nil {
 						return "", err
 					}
-					overrides.Person = &generation.PersonOverride{Name: ov.Name, FaceSwap: ov.FaceSwap}
+					overrides.Person = &generation.PersonOverride{Name: ov.Name, FaceSwap: ov.FaceSwap, Lora: ov.Lora}
 				}
 				extraPrompt, extraNeg := "", ""
 				description := argString(args, "description")

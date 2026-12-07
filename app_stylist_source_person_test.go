@@ -124,6 +124,29 @@ func TestSourcePersonSnapshotSurvivesReshootAndLaterEdit(t *testing.T) {
 	assert.Equal(t, original.FaceSwapName, edited.FaceSwapName)
 }
 
+func TestSourcePersonWithoutLoraSwapsTheFaceOnly(t *testing.T) {
+	all := []serverclient.Person{{Name: "face_only", Base: "Z-Image", DisplayName: "Женя", Gender: "woman", Trigger: "face_only_woman", Identity: true}}
+	req := sourceTestRequest(t)
+	req.Person, req.FaceSwap = "Женя", true
+	var err error
+	req.target, err = resolveSourcePerson(all, req)
+	require.NoError(t, err)
+	q := &spQueue{}
+	_, err = enqueueSourceVariants(newLsStore(), q, sourceTestSession(), false, req)
+	require.NoError(t, err)
+	require.NotEmpty(t, q.jobs)
+	for _, job := range q.jobs {
+		p := job.params
+		assert.Equal(t, "face_only", p.Person)
+		assert.Equal(t, "Z-Image", p.Base)
+		assert.NotContains(t, p.Prompt, "<lora:")
+		assert.NotContains(t, p.Prompt, "face_only_woman")
+		assert.False(t, p.FacePass)
+		assert.True(t, p.FaceSwap)
+		assert.Equal(t, "face_only", p.FaceSwapName)
+	}
+}
+
 type sourceIdentityEngine struct {
 	selectedStylistEngine
 	events    []string

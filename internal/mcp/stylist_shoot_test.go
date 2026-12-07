@@ -751,3 +751,40 @@ func TestStylistShoot_EmptyBaseIsZImage(t *testing.T) {
 	assert.Equal(t, "olga", plan.name)
 	assert.Equal(t, shootModels["Z-Image"].Model, plan.m.Model)
 }
+
+func TestStylistShoot_PersonWithoutLora(t *testing.T) {
+	t.Parallel()
+	faceOnly := []serverclient.Person{{Name: "face_only", Base: "Z-Image", DisplayName: "Женя", Gender: "woman", Identity: true}}
+
+	t.Run("LoRA on by default: a clear error", func(t *testing.T) {
+		env := shootNewEnv(t, &fakePeople{people: faceOnly}, &fakeShooter{}, nil)
+		_, err := planShoot(env.people, env.eng, shootArgs("face_only", "front"), nil)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "person_lora=false")
+		assert.Contains(t, err.Error(), "face_swap=true")
+	})
+
+	t.Run("person_lora=false with the swap", func(t *testing.T) {
+		env := shootNewEnv(t, &fakePeople{people: faceOnly}, &fakeShooter{}, nil)
+		args := shootArgs("face_only", "front")
+		args["person_lora"], args["face_swap"] = false, true
+		plan, err := planShoot(env.people, env.eng, args, nil)
+		require.NoError(t, err)
+		assert.Equal(t, shootModels["Z-Image"].Model, plan.m.Model)
+		assert.True(t, plan.faceSwap)
+		assert.Empty(t, plan.loras)
+		assert.NotEmpty(t, plan.prompts)
+		for _, p := range plan.prompts {
+			assert.NotContains(t, p, "<lora:")
+		}
+	})
+
+	t.Run("person_lora=false on another base", func(t *testing.T) {
+		env := shootNewEnv(t, &fakePeople{people: faceOnly}, &fakeShooter{}, nil)
+		args := shootArgs("face_only", "front")
+		args["person_lora"], args["face_swap"], args["base"] = false, true, "Moss-Image"
+		plan, err := planShoot(env.people, env.eng, args, nil)
+		require.NoError(t, err)
+		assert.Equal(t, shootModels["Moss-Image"].Model, plan.m.Model)
+	})
+}

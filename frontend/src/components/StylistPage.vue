@@ -8,7 +8,7 @@ import { EventsOn } from '../wailsjs/runtime/runtime'
 import { api } from '../api.js'
 import { locale, t } from '../i18n/index.js'
 import { people } from '../peopleStore.js'
-import { canFaceSwap, trainBaseLabel, peopleGroups, groupBases, groupLoraForBase, pipelinePerson, pipelineOverride } from '../people.js'
+import { canFaceSwap, trainBaseLabel, peopleGroups, groupBases, groupLoraForBase, groupIdentity, groupHasLora, pipelinePerson, pipelineOverride, TRAIN_BASES, hasLora } from '../people.js'
 import { usePresets } from '../composables/usePresets.js'
 import { b64Url } from '../imageDataUrl.js'
 import { readImageFile } from '../imageFile.js'
@@ -41,7 +41,7 @@ const collectionActive = computed(() => collectionEnabled.value && !!collection.
 const collectionLaunched = computed(() => collectionActive.value && collection.value.status === 'launched')
 const archivedCollectionFrame = frame => collectionLaunched.value && ['gone', 'deleted'].includes(frame?.status)
 async function onPlan() {
-  if (collectionEnabled.value && form.planningMode !== 'manual') return collectionState.start(swapAvailable.value && form.faceSwap, person.value?.name)
+  if (collectionEnabled.value && form.planningMode !== 'manual') return collectionState.start(swapAvailable.value && form.faceSwap, person.value?.name, skipPersonLora.value)
   return makePlan()
 }
 function onCollectionEnabled(event) {
@@ -112,14 +112,15 @@ const presetBase = (p) => modelBaseFor(modelCatalog.value, p?.model_name || '')
 const targetsByKind = computed(() => {
   const out = { base: [], preset: [], pipe: [] }
   if (!group.value) return out
-  const bases = groupBases(group.value)
+  const loraBases = groupBases(group.value).filter(b => groupLoraForBase(group.value, b))
+  const bases = form.useLora && loraBases.length ? loraBases : TRAIN_BASES.slice()
   out.base = bases.map(b => ({ id: 'base:' + b, label: trainBaseLabel(b) }))
   if (Array.isArray(modelCatalog.value?.sd_models)) {
     for (const p of presets.value) {
       if (!isEffectType(p.preset_type) && bases.includes(presetBase(p))) out.preset.push({ id: 'preset:' + p.id, label: p.name, typeId: p.type_id || null })
     }
     for (const c of compoundPresets.value) {
-      if (pipelinePerson(modelCatalog.value, stepModels(c), group.value).available) out.pipe.push({ id: 'pipe:' + c.id, label: c.name })
+      if (!(form.useLora && loraBases.length) || pipelinePerson(modelCatalog.value, stepModels(c), group.value).available) out.pipe.push({ id: 'pipe:' + c.id, label: c.name })
     }
   }
   return out
@@ -160,15 +161,23 @@ watch(() => form.target, (now, before) => {
   overridesPanel.value?.reset()
 })
 const targetPipeline = computed(() => (form.target.startsWith('pipe:') ? compoundPresets.value.find(c => 'pipe:' + c.id === form.target) || null : null))
+const targetHasLora = computed(() => {
+  if (!group.value) return false
+  if (targetPipeline.value) return pipelinePerson(modelCatalog.value, stepModels(targetPipeline.value), group.value).loras.some(Boolean)
+  const base = targetPreset.value ? presetBase(targetPreset.value) : form.target.replace(/^base:/, '')
+  return hasLora(groupLoraForBase(group.value, base))
+})
+const skipPersonLora = computed(() => !form.useLora || !targetHasLora.value)
 const person = computed(() => {
   if (!group.value) return null
   if (targetPipeline.value) {
-    const ov = pipelineOverride(modelCatalog.value, stepModels(targetPipeline.value), group.value, true)
+    const ov = pipelineOverride(modelCatalog.value, stepModels(targetPipeline.value), group.value, true, !skipPersonLora.value)
     return group.value.loras.find(p => p.name === (ov?.face_swap_name || ov?.name)) || group.value.loras[0]
   }
-  if (targetPreset.value) return groupLoraForBase(group.value, presetBase(targetPreset.value)) || group.value.loras[0]
-  return groupLoraForBase(group.value, form.target.replace(/^base:/, '')) || group.value.loras[0]
+  const base = targetPreset.value ? presetBase(targetPreset.value) : form.target.replace(/^base:/, '')
+  return groupLoraForBase(group.value, base) || groupIdentity(group.value) || group.value.loras[0]
 })
+const canUseLora = computed(() => !!group.value && groupHasLora(group.value))
 const pipelineMissing = computed(() => (targetPipeline.value && group.value ? pipelinePerson(modelCatalog.value, stepModels(targetPipeline.value), group.value).missing : []))
 watch([targets, listsReady], ([list, ready]) => {
   if (form.planningMode !== 'manual' && !form.targetLocked) return
@@ -407,7 +416,7 @@ async function onShoot() {
   selectionEpoch++
   autoPickEditId.value = 0
   shotNotice.value = ''
-  const ids = await shoot(swapAvailable.value && form.faceSwap, person.value?.name)
+  const ids = await shoot(swapAvailable.value && form.faceSwap, skipPersonLora.value)
   if (ids.length) {
     pickedJobId.value = 0
     upscaled.value = null
@@ -765,6 +774,12 @@ onUnmounted(() => {
                   <input class="form-input" type="text" v-model="form.appearance" maxlength="500" :placeholder="appearanceHint" data-testid="stylist-appearance" @change="saveAppearance" />
                   <div class="form-hint">{{ t('stylist.appearance_hint') }}</div>
                 </div>
+                <label v-if="canUseLora" class="stylist-face-toggle">
+                  <input type="checkbox" v-model="form.useLora" data-testid="stylist-use-lora" />
+                  {{ t('people.use_lora') }}
+                </label>
+                <div v-if="canUseLora && !form.useLora" class="form-hint" data-testid="stylist-use-lora-off">{{ t('people.use_lora_off_hint') }}</div>
+                <div v-else-if="form.useLora && !targetHasLora && targets.length" class="form-hint" data-testid="stylist-no-lora-for-target">{{ t('people.no_lora_for_target') }}</div>
                 <label v-if="person && swapAvailable" class="stylist-face-toggle">
                   <input type="checkbox" v-model="form.faceSwap" data-testid="stylist-face-swap-toggle" />
                   {{ t('people.face_swap') }}

@@ -4,7 +4,7 @@ import { api } from '../../api.js'
 import { t, locale } from '../../i18n/index.js'
 import { adoptSourceFrames, sourceSubmitting } from '../../composables/useStylistPlan.js'
 import { people } from '../../peopleStore.js'
-import { peopleGroups, groupBases, groupLoraForBase, canFaceSwap, trainBaseLabel } from '../../people.js'
+import { peopleGroups, groupBases, groupLoraForBase, groupIdentity, canFaceSwap, trainBaseLabel } from '../../people.js'
 import { readImageFile } from '../../imageFile.js'
 import { b64Url } from '../../imageDataUrl.js'
 import { usePostEditor } from '../../composables/usePostEditor.js'
@@ -13,10 +13,10 @@ const props = defineProps({ locked: Boolean, faceSwapOn: Boolean })
 const person = ref('')
 const base = ref('')
 const faceSwap = ref(false)
-const groups = computed(() => peopleGroups(people.value.filter(value => value.lora)))
+const groups = computed(() => peopleGroups(people.value.filter(value => value.lora || value.identity)))
 const group = computed(() => groups.value.find(value => value.key === person.value))
 const bases = computed(() => groupBases(group.value))
-const facePerson = computed(() => groupLoraForBase(group.value, base.value || bases.value[0]))
+const facePerson = computed(() => groupLoraForBase(group.value, base.value || bases.value[0]) || groupIdentity(group.value))
 const swapAvailable = computed(() => canFaceSwap(facePerson.value, props.faceSwapOn))
 watch(person, () => { base.value = ''; faceSwap.value = false })
 watch(swapAvailable, value => { if (!value) faceSwap.value = false })

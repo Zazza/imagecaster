@@ -56,7 +56,7 @@ func addLoraOnce(lorasJSON, name string) string {
 }
 
 func applyStepPerson(p *preset.Preset, ov *PersonOverride) {
-	if ov == nil || len(ov.Loras) == 0 {
+	if ov == nil || len(ov.Loras) == 0 || personLoraOff(ov) {
 		return
 	}
 	if name := stepPersonLora(ov, ModelBase(p.ModelName)); name != "" {

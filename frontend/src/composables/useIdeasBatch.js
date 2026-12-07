@@ -12,7 +12,7 @@ function ideaDisplayName(desc) {
 
 export function useIdeasBatch({
   savedDescs, showSavedDescs, genMode, presets, compoundPresets, selectedPresetId, selectedCompoundPresetId,
-  presetOverrides, customSteps, customValid, selectedResolutionId, selectedHiresProfileId,
+  presetParams, pipelineParams, customSteps, customValid, selectedResolutionId, selectedHiresProfileId,
   jobs, batchTotal, generatingImage, generationStage, error, successMsg, resetProgress, saveGenState,
 }) {
   const ideasBatchRunning = ref(false)
@@ -44,7 +44,8 @@ export function useIdeasBatch({
     const mode = genMode.value
     const presetId = selectedPresetId.value
     const compoundId = selectedCompoundPresetId.value
-    const ov = presetOverrides.value
+    const presetExtra = presetParams()
+    const pipelineExtra = pipelineParams()
     const customPayload = customStepsPayload(customSteps.value, presets.value)
     const resId = selectedResolutionId.value
     const hiresId = selectedHiresProfileId.value
@@ -70,9 +71,9 @@ export function useIdeasBatch({
         enqueue: async ({ prompt, negative_prompt }) => {
           const common = { extra_prompt: '', extra_negative_prompt: '', idea: prompt, idea_negative: negative_prompt, resolution_id: resId, hires_profile_id: hiresId }
           let jobId
-          if (mode === 'compound') jobId = await api.enqueueCompound({ compound_preset_id: compoundId, ...common })
-          else if (mode === 'custom') jobId = await api.enqueueCompound({ steps: customPayload, ...common, seed: null })
-          else jobId = await api.enqueueTxt2Img({ preset_id: presetId, ...common, overrides: ov, seed: null })
+          if (mode === 'compound') jobId = await api.enqueueCompound({ compound_preset_id: compoundId, ...common, ...pipelineExtra })
+          else if (mode === 'custom') jobId = await api.enqueueCompound({ steps: customPayload, ...common, ...pipelineExtra, seed: null })
+          else jobId = await api.enqueueTxt2Img({ preset_id: presetId, ...common, ...presetExtra, seed: null })
           if (jobId) {
             jobs.track(jobId)
             batchTotal.value++

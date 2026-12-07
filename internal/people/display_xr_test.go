@@ -12,9 +12,9 @@ import (
 
 func caseMixedPeople() []serverclient.Person {
 	return []serverclient.Person{
-		{Name: "natasha_curated", DisplayName: "Наташа", Base: "Z-Image", Identity: false},
-		{Name: "natasha_curated_moss", DisplayName: "наташа", Base: "Moss-Image", Identity: true},
-		{Name: "olga_sdxl", DisplayName: "Ольга", Base: "SDXL"},
+		{Name: "natasha_curated", Lora: "natasha_curated", DisplayName: "Наташа", Base: "Z-Image", Identity: false},
+		{Name: "natasha_curated_moss", Lora: "natasha_curated_moss", DisplayName: "наташа", Base: "Moss-Image", Identity: true},
+		{Name: "olga_sdxl", Lora: "olga_sdxl", DisplayName: "Ольга", Base: "SDXL"},
 	}
 }
 
@@ -33,13 +33,16 @@ func TestFaceSwapName_CaseInsensitiveXR(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, "natasha_curated_moss", FaceSwapName(caseMixedPeople(), "Наташа", []string{"Z-Image", "Moss-Image"}))
 	assert.Equal(t, "natasha_curated_moss", FaceSwapName(caseMixedPeople(), "наташа", []string{"Moss-Image"}))
-	assert.Equal(t, "", FaceSwapName(caseMixedPeople(), "Наташа", []string{"Z-Image"}))
+	assert.Equal(t, "natasha_curated_moss", FaceSwapName(caseMixedPeople(), "Наташа", []string{"Z-Image"}))
+	assert.Equal(t, "", FaceSwapName(caseMixedPeople(), "Ольга", []string{"SDXL"}))
+	assert.Equal(t, "natasha_curated_moss", IdentityName(caseMixedPeople(), "НАТАША"))
+	assert.Equal(t, "", IdentityName(caseMixedPeople(), "Ольга"))
 }
 
 func findPeople() []serverclient.Person {
 	return []serverclient.Person{
-		{Name: "anna", DisplayName: "Анна", Base: "Z-Image"},
-		{Name: "alina", DisplayName: "anna", Base: "Z-Image"},
+		{Name: "anna", Lora: "anna", DisplayName: "Анна", Base: "Z-Image"},
+		{Name: "alina", Lora: "alina", DisplayName: "anna", Base: "Z-Image"},
 	}
 }
 

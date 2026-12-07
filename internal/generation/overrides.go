@@ -31,12 +31,22 @@ type PersonOverride struct {
 	FaceSwap     bool              `json:"face_swap,omitempty"`
 	Loras        map[string]string `json:"loras,omitempty"`
 	FaceSwapName string            `json:"face_swap_name,omitempty"`
+	Lora         *bool             `json:"lora,omitempty"`
 }
 
 var personNameRe = regexp.MustCompile(`^[a-z0-9_]{2,32}$`)
 
 func validPerson(p *PersonOverride) bool {
 	return p != nil && personNameRe.MatchString(p.Name)
+}
+
+func personLoraOff(p *PersonOverride) bool {
+	return p != nil && p.Lora != nil && !*p.Lora
+}
+
+func LoraOff() *bool {
+	v := false
+	return &v
 }
 
 func addPersonLora(lorasJSON string, p *PersonOverride) (string, bool) {
@@ -112,7 +122,7 @@ func ApplyPresetOverrides(p *preset.Preset, ov *PresetOverrides) {
 	if ov.Loras != nil && *ov.Loras != "" {
 		p.Loras = *ov.Loras
 	}
-	if validPerson(ov.Person) {
+	if validPerson(ov.Person) && !personLoraOff(ov.Person) {
 		if loras, ok := addPersonLora(p.Loras, ov.Person); ok {
 			p.Loras = loras
 		}

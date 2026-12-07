@@ -50,7 +50,7 @@ const options = select => select.findAll('option').map(option => option.element.
 describe('optional identity for source photo variants', () => {
   it('offers trained people and only their compatible models independently of the editor', async () => {
     const wrapper = await panel()
-    expect(options(wrapper.get(tid('source-person')))).toEqual(['', 'Anna', 'Olga'])
+    expect(options(wrapper.get(tid('source-person')))).toEqual(['', 'Anna', 'Olga', 'Pending'])
     expect(wrapper.find(tid('source-face-model')).exists()).toBe(false)
     await wrapper.get(tid('source-person')).setValue('Anna')
     expect(options(wrapper.get(tid('source-face-model')))).toEqual(['', 'Z-Image', 'Flux.1'])

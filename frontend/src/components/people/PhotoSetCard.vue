@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue'
 import { api } from '../../api.js'
 import { t } from '../../i18n/index.js'
-import { trainBaseLabel, trainMinutes, loraState, newPhotosSince } from '../../people.js'
+import { trainBaseLabel, trainMinutes, newPhotosSince } from '../../people.js'
 
 const MIN_TRAIN = 10
 const MIN_FACE = 5
@@ -22,30 +22,23 @@ const thumbs = ref({})
 const busy = ref(false)
 const acting = ref('')
 
-const loraRows = computed(() => props.loras.map(l => ({
+const loraRows = computed(() => props.loras.filter(l => l.lora).map(l => ({
   lora: l,
-  state: loraState(l),
   fresh: newPhotosSince(props.set.added, l.photos_at || l.created_at),
   busy: props.busyNames.includes(l.name),
 })))
 
-function stateText(st) {
-  if (st.kind === 'continued') return t('people.lora_continued', { n: st.n })
-  return t(st.kind === 'quick' ? 'people.lora_quick' : 'people.lora_full')
-}
-
-function minutesText(base, mode) {
-  const m = trainMinutes(base, mode)
+function minutesText(base) {
+  const m = trainMinutes(base)
   return m ? t('people.train_minutes', { m }) : ''
 }
 
-async function trainLora(row, mode) {
+async function trainLora(row) {
   const l = row.lora
-  const key = mode === 'continue' ? 'people.continue_confirm' : 'people.retrain_confirm'
-  if (!window.confirm(t(key, { base: trainBaseLabel(l.base || 'Z-Image'), n: row.fresh, total: props.set.count, time: minutesText(l.base, mode) }))) return
+  if (!window.confirm(t('people.retrain_confirm', { base: trainBaseLabel(l.base || 'Z-Image'), total: props.set.count, time: minutesText(l.base) }))) return
   acting.value = l.name
   try {
-    await api.trainPersonFromSet(props.set.key, l.name, l.gender || 'person', l.base || 'Z-Image', mode, false, false)
+    await api.trainPersonFromSet(props.set.key, l.name, l.gender || 'person', l.base || 'Z-Image', 'retrain', false, false)
     emit('started')
   } catch (e) {
     emit('error', e)
@@ -120,20 +113,19 @@ async function faceFromSet() {
       </div>
       <div class="set-buttons">
         <button class="btn btn-sm btn-secondary" data-testid="set-toggle" @click="toggle">{{ open ? t('people.set_hide') : t('people.set_show') }}</button>
-        <button v-if="loras.length && set.count >= MIN_FACE" class="btn btn-sm btn-secondary" :disabled="!available || !canFace || busy" data-testid="set-face" @click="faceFromSet">{{ busy ? t('people.uploading') : t('people.set_face') }}</button>
+        <button v-if="props.loras.length && set.count >= MIN_FACE" class="btn btn-sm btn-secondary" :disabled="!available || !canFace || busy" data-testid="set-face" @click="faceFromSet">{{ busy ? t('people.uploading') : t('people.set_face') }}</button>
         <button class="btn btn-sm btn-primary" :disabled="!available || missing > 0" data-testid="set-train" @click="emit('train', set.key)">{{ t('people.set_train') }}</button>
       </div>
     </div>
     <div v-for="row in loraRows" :key="row.lora.name" class="set-lora" data-testid="set-lora">
       <div class="set-lora-info">
         <span>{{ trainBaseLabel(row.lora.base || 'Z-Image') }}</span>
-        <span class="text-dim" data-testid="set-lora-state">{{ stateText(row.state) }}</span>
-        <span class="text-dim" data-testid="set-lora-new">{{ row.fresh ? t('people.lora_new_photos', { n: row.fresh }) : t('people.lora_no_new') }}</span>
+        <span class="text-dim" data-testid="set-lora-state">{{ t('people.lora_trained') }}</span>
+        <span v-if="row.fresh" class="text-dim" data-testid="set-lora-new">{{ t('people.lora_new_photos', { n: row.fresh }) }}</span>
         <span v-if="row.busy" class="text-dim" data-testid="set-lora-busy">{{ t('people.lora_training') }}</span>
       </div>
       <div class="set-buttons">
-        <button class="btn btn-sm btn-primary" :disabled="!available || row.busy || !!acting || set.count < MIN_TRAIN" :title="minutesText(row.lora.base, 'continue')" data-testid="set-continue" @click="trainLora(row, 'continue')">{{ t('people.lora_continue') }}</button>
-        <button class="btn btn-sm btn-secondary" :disabled="!available || row.busy || !!acting || set.count < MIN_TRAIN" :title="minutesText(row.lora.base, 'retrain')" data-testid="set-retrain" @click="trainLora(row, 'retrain')">{{ t('people.lora_retrain') }}</button>
+        <button class="btn btn-sm btn-primary" :disabled="!available || row.busy || !!acting || set.count < MIN_TRAIN" :title="minutesText(row.lora.base)" data-testid="set-retrain" @click="trainLora(row)">{{ t('people.lora_retrain') }}</button>
         <button v-if="row.lora.previous" class="btn btn-sm btn-secondary" :disabled="!available || row.busy || !!acting" data-testid="set-rollback" @click="rollback(row)">{{ t('people.lora_rollback') }}</button>
       </div>
     </div>

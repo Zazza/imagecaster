@@ -113,6 +113,11 @@ func (a *App) withSetFolder(key string, fn func(folder string) error) error {
 }
 
 func (a *App) TrainPersonFromSet(key, name, gender, base, mode string, hold, replace bool) (*serverclient.TrainJob, error) {
+	switch mode {
+	case "", "full", "retrain":
+	default:
+		return nil, fmt.Errorf("режим обучения %q удалён: LoRA обучается полностью за один запуск — переобучите её", mode)
+	}
 	key = people.NormalizeSetKey(key)
 	if key == "" {
 		return nil, people.ErrSetNoName
@@ -124,19 +129,7 @@ func (a *App) TrainPersonFromSet(key, name, gender, base, mode string, hold, rep
 	if err != nil {
 		return nil, err
 	}
-	var since *time.Time
-	switch mode {
-	case "continue":
-		p, err := a.findPerson(name)
-		if err != nil {
-			return nil, err
-		}
-		since = p.PhotosAt
-		if since == nil {
-			since = p.CreatedAt
-		}
-	case "retrain":
-	default:
+	if mode != "retrain" {
 		if err := a.claimTechKey(key); err != nil {
 			return nil, err
 		}
@@ -146,7 +139,7 @@ func (a *App) TrainPersonFromSet(key, name, gender, base, mode string, hold, rep
 		return nil, err
 	}
 	collected := time.Now().UTC()
-	oldDir, newDir, cleanup, err := s.SplitFolder(key, tmp, since)
+	dir, cleanup, err := s.Folder(key, tmp)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +147,7 @@ func (a *App) TrainPersonFromSet(key, name, gender, base, mode string, hold, rep
 	ctx, cancel := a.peopleCtx(0)
 	defer cancel()
 	job, err := a.peopleSvc().TrainSet(ctx, people.TrainSetRequest{
-		Folder: oldDir, NewFolder: newDir, Name: name, Display: key, Gender: gender, Base: base,
+		Folder: dir, Name: name, Display: key, Gender: gender, Base: base,
 		Mode: mode, Hold: hold, Replace: replace, PhotosAt: &collected,
 	})
 	if err != nil {

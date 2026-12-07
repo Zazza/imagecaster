@@ -70,7 +70,6 @@ type TrainRequest struct {
 	DisplayReplace bool
 	Hold           bool
 	Photos         []string
-	NewPhotos      []string
 	Mode           string
 	PhotosAt       *time.Time
 }
@@ -128,7 +127,7 @@ func (c *Client) trainDo(ctx context.Context, method, path string, body io.Reade
 }
 
 func (c *Client) SubmitTraining(ctx context.Context, r TrainRequest) (*TrainJob, error) {
-	for _, p := range append(append([]string{}, r.Photos...), r.NewPhotos...) {
+	for _, p := range r.Photos {
 		if _, err := os.Stat(p); err != nil {
 			return nil, err
 		}
@@ -180,11 +179,6 @@ func writeTrainForm(mw *multipart.Writer, r TrainRequest) error {
 	}
 	for _, p := range r.Photos {
 		if err := writePhotoPart(mw, "photos", p); err != nil {
-			return err
-		}
-	}
-	for _, p := range r.NewPhotos {
-		if err := writePhotoPart(mw, "new_photos", p); err != nil {
 			return err
 		}
 	}
@@ -248,6 +242,20 @@ func (c *Client) trainJobAction(ctx context.Context, id, action string) (*TrainJ
 		return nil, err
 	}
 	return &job, nil
+}
+
+func (c *Client) CreatePerson(ctx context.Context, name, gender, base, display string) (*Person, error) {
+	body, err := json.Marshal(map[string]string{"name": name, "gender": gender, "base": base, "display_name": display})
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Person Person `json:"person"`
+	}
+	if err := c.trainDo(ctx, http.MethodPost, "/api/train/people", bytes.NewReader(body), "application/json", &out); err != nil {
+		return nil, err
+	}
+	return &out.Person, nil
 }
 
 func (c *Client) RenamePerson(ctx context.Context, oldName, newName string) (*Person, error) {

@@ -105,6 +105,9 @@ func pipelineBase(shooter StylistShooter, p ShootFrameParams, w, h int) frameBas
 			person.Name = l
 			break
 		}
+		if person.Name == "" {
+			person.Name, person.Lora = p.FaceSwapName, generation.LoraOff()
+		}
 		res, err := ps.GenerateCompoundImage(generation.GenerateCompoundImageParams{
 			CompoundPresetID:    p.Pipeline,
 			ScenePrompt:         p.Prompt,
@@ -154,6 +157,12 @@ func enqueueShoot(q ShootQueue, plan *shootPlan) (string, error) {
 			GarmentBase64: plan.garment, Outfit: plan.outfit, FacePass: plan.refineOn, FaceSwap: plan.faceSwap,
 			Width: plan.w, Height: plan.h,
 			Pipeline: plan.pipeline, PipelineName: plan.pipeName, PersonLoras: plan.loras, FaceSwapName: plan.swapName,
+		}
+		if !plan.useLora {
+			p.PersonLoras = nil
+			if plan.pipeline == 0 {
+				p.FacePass = false
+			}
 		}
 		if plan.pipeline > 0 {
 			p.FaceSwap = plan.faceSwap && plan.swapName != ""

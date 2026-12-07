@@ -47,7 +47,7 @@ func baseOf(p serverclient.Person) string {
 func LorasByBase(list []serverclient.Person, key string) map[string]string {
 	var out map[string]string
 	for _, p := range list {
-		if !strings.EqualFold(Key(p), key) {
+		if !strings.EqualFold(Key(p), key) || p.Lora == "" {
 			continue
 		}
 		if out == nil {
@@ -60,6 +60,15 @@ func LorasByBase(list []serverclient.Person, key string) map[string]string {
 	return out
 }
 
+func IdentityName(list []serverclient.Person, key string) string {
+	for _, p := range list {
+		if strings.EqualFold(Key(p), key) && p.Identity {
+			return p.Name
+		}
+	}
+	return ""
+}
+
 func FaceSwapName(list []serverclient.Person, key string, bases []string) string {
 	for _, b := range bases {
 		for _, p := range list {
@@ -68,5 +77,5 @@ func FaceSwapName(list []serverclient.Person, key string, bases []string) string
 			}
 		}
 	}
-	return ""
+	return IdentityName(list, key)
 }

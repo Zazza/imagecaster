@@ -31,11 +31,19 @@ export function canFaceSwap(person, featureOn) {
   return !!(featureOn && person?.identity)
 }
 
-export function personOverride(catalog, preset, overrides, people, selectedName, faceSwap = false) {
+export function hasLora(p) {
+  return !!p?.lora
+}
+
+export function personOverride(catalog, preset, overrides, people, selectedName, faceSwap = false, useLora = true) {
   if (!selectedName || peopleState(catalog, 'preset', preset, overrides, people) !== 'ok') return null
-  const p = peopleForStyle(catalog, preset, overrides, people).find(p => sameKey(personKey(p), selectedName))
+  const base = peopleForStyle(catalog, preset, overrides, people).find(p => sameKey(personKey(p), selectedName) && hasLora(p))
+  const p = base || groupIdentity(peopleGroups(people).find(g => sameKey(g.key, selectedName)) || null)
   if (!p) return null
-  return faceSwap && p.identity ? { name: p.name, face_swap: true } : { name: p.name }
+  const out = { name: p.name }
+  if (faceSwap && p.identity) out.face_swap = true
+  if (!useLora || !base) out.lora = false
+  return out
 }
 
 export function peopleState(catalog, mode, preset, overrides, people) {
@@ -81,35 +89,52 @@ export function peopleGroups(people) {
 
 export function groupLoraForBase(group, base) {
   if (!group || !base) return null
-  return group.loras.find(p => personBase(p) === base) || null
+  return group.loras.find(p => personBase(p) === base && hasLora(p)) || null
 }
 
 export function groupBases(group) {
   return group ? [...new Set(group.loras.map(personBase))] : []
 }
 
+export function groupHasLora(group) {
+  return !!group && group.loras.some(hasLora)
+}
+
+export function groupIdentity(group) {
+  return group?.loras.find(p => p.identity) || null
+}
+
+export function groupHasLoraForBase(group, base) {
+  return !!groupLoraForBase(group, base)
+}
+
 export function pipelinePerson(catalog, stepModels, group) {
   const loras = (stepModels || []).map(m => groupLoraForBase(group, modelBaseFor(catalog, m))?.name || '')
   const missing = loras.map((l, i) => (l ? 0 : i + 1)).filter(Boolean)
-  return { loras, missing, available: loras.some(Boolean) }
+  return { loras, missing, available: loras.some(Boolean) || !!groupIdentity(group) }
 }
 
-export function pipelineOverride(catalog, stepModels, group, faceSwap = false) {
+export function pipelineOverride(catalog, stepModels, group, faceSwap = false, useLora = true) {
   const pp = pipelinePerson(catalog, stepModels, group)
   if (!pp.available) return null
   const map = {}
-  let swap = ''
   ;(stepModels || []).forEach(m => {
     const base = modelBaseFor(catalog, m)
     const p = groupLoraForBase(group, base)
-    if (!p) return
-    map[base] = p.name
-    if (!swap && p.identity) swap = p.name
+    if (p && hasLora(p)) map[base] = p.name
   })
-  const out = { name: pp.loras.find(Boolean), loras: map }
-  if (faceSwap && swap) {
+  const first = Object.values(map)[0] || ''
+  let face = null
+  for (const m of stepModels || []) {
+    const p = groupLoraForBase(group, modelBaseFor(catalog, m))
+    if (p?.identity && !face) face = p
+  }
+  face = face || groupIdentity(group)
+  const out = { name: first || face?.name || group.loras[0]?.name || '', loras: useLora ? map : {} }
+  if (!useLora || !first) out.lora = false
+  if (faceSwap && face) {
     out.face_swap = true
-    out.face_swap_name = swap
+    out.face_swap_name = face.name
   }
   return out
 }
@@ -136,18 +161,11 @@ export function failedTrainings(jobs, now = Date.now()) {
 }
 
 const SEC_PER_STEP = { 'Z-Image': 2.3, 'Moss-Image': 2.06, SDXL: 0.63, 'Flux.2': 1.65 }
-export const TRAIN_STEPS = { quick: 600, full: 2000, retrain: 2000, continue: 400 }
 
-export function trainMinutes(base, mode) {
+export function trainMinutes(base) {
   const s = SEC_PER_STEP[base || 'Z-Image']
   if (!s) return 0
-  return Math.round((TRAIN_STEPS[mode] || 2000) * s / 60 + 3)
-}
-
-export function loraState(p) {
-  if (p?.rounds > 0) return { kind: 'continued', n: p.rounds }
-  if (p?.mode === 'quick') return { kind: 'quick' }
-  return { kind: 'full' }
+  return Math.round(2000 * s / 60 + 3)
 }
 
 export function newPhotosSince(added, since) {

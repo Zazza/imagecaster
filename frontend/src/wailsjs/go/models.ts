@@ -404,6 +404,7 @@ export namespace generation {
 	    face_swap?: boolean;
 	    loras?: Record<string, string>;
 	    face_swap_name?: string;
+	    lora?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new PersonOverride(source);
@@ -415,6 +416,7 @@ export namespace generation {
 	        this.face_swap = source["face_swap"];
 	        this.loras = source["loras"];
 	        this.face_swap_name = source["face_swap_name"];
+	        this.lora = source["lora"];
 	    }
 	}
 	export class GenerateCompoundImageParams {
@@ -1271,6 +1273,7 @@ export namespace main {
 	    face_pass?: boolean;
 	    face_restore_blend?: number;
 	    person: string;
+	    no_lora?: boolean;
 	    appearance: string;
 	    garment: string;
 	    garment_outfit: string;
@@ -1292,6 +1295,7 @@ export namespace main {
 	        this.face_pass = source["face_pass"];
 	        this.face_restore_blend = source["face_restore_blend"];
 	        this.person = source["person"];
+	        this.no_lora = source["no_lora"];
 	        this.appearance = source["appearance"];
 	        this.garment = source["garment"];
 	        this.garment_outfit = source["garment_outfit"];

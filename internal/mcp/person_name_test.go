@@ -104,7 +104,7 @@ func TestResolvePersonByName(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ov, err := resolvePerson(pnNatasha(tt.zID, tt.fluxID), tt.person, tt.models, tt.faceSwap)
+			ov, err := resolvePerson(pnNatasha(tt.zID, tt.fluxID), tt.person, tt.models, tt.faceSwap, true)
 			if tt.wantErr != nil {
 				require.Error(t, err)
 				for _, s := range tt.wantErr {
@@ -119,8 +119,32 @@ func TestResolvePersonByName(t *testing.T) {
 			if tt.swap {
 				assert.Equal(t, tt.swapName, ov.FaceSwapName)
 			}
+			assert.Nil(t, ov.Lora)
 		})
 	}
+}
+
+func TestResolvePerson_FaceOnlyAndLoraOff(t *testing.T) {
+	faceOnly := []serverclient.Person{{Name: "face_only", Base: "Z-Image", DisplayName: "Женя", Gender: "woman", Identity: true}}
+
+	ov, err := resolvePerson(faceOnly, "Женя", pnModels("Moss-Image"), true, false)
+	require.NoError(t, err)
+	assert.Equal(t, "face_only", ov.Name)
+	assert.True(t, ov.FaceSwap)
+	assert.Equal(t, "face_only", ov.FaceSwapName)
+	assert.Empty(t, ov.Loras)
+	require.NotNil(t, ov.Lora)
+	assert.False(t, *ov.Lora)
+
+	_, err = resolvePerson(faceOnly, "Женя", pnModels("Moss-Image"), false, false)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "нет LoRA для моделей этой генерации")
+	assert.Contains(t, err.Error(), "face_swap=true")
+
+	ov, err = resolvePerson(pnNatasha(true, false), "Наташа", pnModels("Z-Image"), true, false)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"Z-Image": "natasha_curated"}, ov.Loras)
+	assert.Nil(t, ov.Lora)
 }
 
 func TestStylistShootName_ByBase(t *testing.T) {

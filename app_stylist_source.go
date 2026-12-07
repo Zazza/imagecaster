@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Zazza/imagecaster/internal/generation"
@@ -83,8 +84,12 @@ func enqueueSourceVariants(st stylistSettings, q stylistQueue, sessions sourceVa
 		if req.target != nil {
 			t := req.target
 			p.Person, p.Base = t.person.Name, t.base
-			p.Prompt = stylist.ComposePrompt(t.lora, []string{t.person.Trigger}, "")
-			p.FacePass = true
+			var trigger []string
+			if !t.noLora {
+				trigger = []string{t.person.Trigger}
+			}
+			p.Prompt = stylist.ComposePrompt(t.lora, trigger, "")
+			p.FacePass = !t.noLora
 			p.FaceSwapName, p.FaceSwap = t.faceSwapName, t.faceSwapName != ""
 		}
 		label := clipRunes("Стилист: "+strings.TrimSpace(instruction), stylistPageLabelMax)
@@ -148,23 +153,35 @@ func (a *App) StylistSourceShoot(req StylistSourceShootRequest) (*StylistSourceS
 
 func resolveSourcePerson(all []serverclient.Person, req StylistSourceShootRequest) (*shootTarget, error) {
 	base := strings.TrimSpace(req.Base)
-	if base == "" {
-		key, ok := people.Find(all, strings.TrimSpace(req.Person))
-		if !ok {
-			return nil, fmt.Errorf("человек %q не найден на сервере", req.Person)
+	key, ok := people.Find(all, strings.TrimSpace(req.Person))
+	if !ok {
+		return nil, fmt.Errorf("человек %q не найден на сервере", req.Person)
+	}
+	var withLora, mine []string
+	for _, person := range all {
+		if !strings.EqualFold(people.Key(person), key) {
+			continue
 		}
-		for _, person := range all {
-			if !strings.EqualFold(people.Key(person), key) || person.Lora == "" {
-				continue
-			}
-			if _, ok := stylist.Models[people.BaseOf(person)]; ok {
-				base = people.BaseOf(person)
-				break
-			}
+		b := people.BaseOf(person)
+		if _, ok := stylist.Models[b]; !ok {
+			continue
 		}
-		if base == "" {
-			return nil, errors.New("нет подходящей LoRA человека для уточнения лица")
+		mine = append(mine, b)
+		if person.Lora != "" && !slices.Contains(withLora, b) {
+			withLora = append(withLora, b)
 		}
 	}
-	return resolveShootTarget(all, nil, StylistShootRequest{Person: req.Person, Base: base, FaceSwap: req.FaceSwap})
+	if base == "" && len(withLora) > 0 {
+		base = withLora[0]
+	}
+	if base != "" && !slices.Contains(mine, base) {
+		return nil, fmt.Errorf("«%s»: нет LoRA для %s", key, base)
+	}
+	if base != "" && slices.Contains(withLora, base) {
+		return resolveShootTarget(all, nil, StylistShootRequest{Person: req.Person, Base: base, FaceSwap: req.FaceSwap})
+	}
+	if people.IdentityName(all, key) == "" {
+		return nil, errors.New("нет подходящей LoRA человека для уточнения лица")
+	}
+	return resolveShootTarget(all, nil, StylistShootRequest{Person: req.Person, Base: base, FaceSwap: req.FaceSwap, NoLora: true})
 }

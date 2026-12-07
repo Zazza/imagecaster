@@ -12,8 +12,8 @@ import { b64Url } from '../imageDataUrl.js'
 import { parseLoras } from '../loraOverride.js'
 import { newCustomStep, customStepsPayload, customStepLoras } from '../customSteps.js'
 import { t } from '../i18n/index.js'
-import { fastGeneration, loadFastGeneration, saveFastGeneration, fastCacheFor } from '../fastMode.js'
-import { sameKey, peopleState, personOverride, peopleForStyle, peopleStyleBase, canFaceSwap, peopleGroups, groupLoraForBase, pipelinePerson, pipelineOverride, personKey, trainBaseLabel } from '../people.js'
+import { fastGeneration, loadFastGeneration, saveFastGeneration, fastCacheFor, modelBaseFor } from '../fastMode.js'
+import { sameKey, peopleState, personOverride, peopleForStyle, peopleStyleBase, canFaceSwap, peopleGroups, groupLoraForBase, groupIdentity, groupHasLoraForBase, pipelinePerson, pipelineOverride, personKey, trainBaseLabel } from '../people.js'
 import { people, loadPeople } from '../peopleStore.js'
 import { isEffectType } from '../effectTypes.js'
 import { useGenerationProgress } from '../composables/useGenerationProgress.js'
@@ -117,6 +117,7 @@ function setOpenSection(name) {
 
 const presetOverrides = ref(null)
 const selectedPerson = ref('')
+const usePersonLora = ref(true)
 const faceSwapOn = ref(false)
 const faceSwapFeature = ref(false)
 const overridesPanel = ref(null)
@@ -191,8 +192,9 @@ const styleBase = computed(() => peopleStyleBase(modelCatalog.value, selectedPre
 const personOptions = computed(() => {
   if (isPipeline.value) return pipelineGroups.value.map(g => ({ key: g.key, label: g.key, disabled: false }))
   return personGroups.value.map(g => {
-    const has = !!groupLoraForBase(g, styleBase.value)
-    return { key: g.key, label: has ? g.key : t('people.no_lora_for_base', { name: g.key, base: trainBaseLabel(styleBase.value) }), disabled: !has }
+    if (groupHasLoraForBase(g, styleBase.value)) return { key: g.key, label: g.key, disabled: false }
+    const label = t('people.no_lora_for_base', { name: g.key, base: trainBaseLabel(styleBase.value) })
+    return { key: g.key, label: groupIdentity(g) ? label + t('people.face_only_suffix') : label, disabled: !groupIdentity(g) }
   })
 })
 
@@ -212,10 +214,18 @@ const pickedPerson = computed(() => stylePeople.value.find(p => sameKey(personKe
 
 const pipelineSwap = computed(() => (pickedGroup.value ? pipelineOverride(modelCatalog.value, stepModels.value, pickedGroup.value, true) : null))
 
-const showFaceSwap = computed(() => showPeople.value && (isPipeline.value ? !!(faceSwapFeature.value && pipelineSwap.value?.face_swap) : canFaceSwap(pickedPerson.value, faceSwapFeature.value)))
+const facePerson = computed(() => groupIdentity(pickedGroup.value) || pickedPerson.value)
+const canUseLora = computed(() => {
+  if (!showPeople.value || !pickedGroup.value) return false
+  if (isPipeline.value) return (stepModels.value || []).some(m => groupHasLoraForBase(pickedGroup.value, modelBaseFor(modelCatalog.value, m)))
+  return groupHasLoraForBase(pickedGroup.value, styleBase.value)
+})
 
-watch(selectedPerson, () => { faceSwapOn.value = false })
+const showFaceSwap = computed(() => showPeople.value && (isPipeline.value ? !!(faceSwapFeature.value && pipelineSwap.value?.face_swap) : canFaceSwap(facePerson.value, faceSwapFeature.value)))
+
+watch(selectedPerson, () => { faceSwapOn.value = false; usePersonLora.value = true })
 watch(showFaceSwap, v => { if (!v) faceSwapOn.value = false })
+watch(canUseLora, v => { if (!v) usePersonLora.value = true })
 
 async function loadFaceSwapFeature() {
   try {
@@ -227,13 +237,13 @@ async function loadFaceSwapFeature() {
 
 function pipelinePersonFor() {
   if (!showPeople.value || !isPipeline.value || !pickedGroup.value) return {}
-  const person = pipelineOverride(modelCatalog.value, stepModels.value, pickedGroup.value, showFaceSwap.value && faceSwapOn.value)
+  const person = pipelineOverride(modelCatalog.value, stepModels.value, pickedGroup.value, showFaceSwap.value && faceSwapOn.value, canUseLora.value && usePersonLora.value)
   return person ? { person } : {}
 }
 
 function withPerson(ov) {
   if (!showPeople.value) return ov
-  const person = personOverride(modelCatalog.value, selectedPreset.value, ov, people.value, selectedPerson.value, showFaceSwap.value && faceSwapOn.value)
+  const person = personOverride(modelCatalog.value, selectedPreset.value, ov, people.value, selectedPerson.value, showFaceSwap.value && faceSwapOn.value, canUseLora.value && usePersonLora.value)
   return person ? { ...(ov || {}), person } : ov
 }
 
@@ -269,7 +279,9 @@ const {
   ideasBatchRunning, ideasBatchProgress, ideasBatchTarget, ideasBatchDisabled, runIdeasBatchFromModal, stopIdeasBatch,
 } = useIdeasBatch({
   savedDescs, showSavedDescs, genMode, presets, compoundPresets, selectedPresetId, selectedCompoundPresetId,
-  presetOverrides, customSteps, customValid, selectedResolutionId, selectedHiresProfileId,
+  presetParams: () => ({ overrides: withPerson(presetOverrides.value) }),
+  pipelineParams: pipelinePersonFor,
+  customSteps, customValid, selectedResolutionId, selectedHiresProfileId,
   jobs, batchTotal, generatingImage, generationStage, error, successMsg, resetProgress, saveGenState,
 })
 
@@ -968,10 +980,15 @@ function onKeydown(e) {
                   </select>
                   <div class="form-hint">{{ isPipeline ? t('people.pick_hint_pipeline') : t('people.pick_hint') }}</div>
                   <div v-if="pipelineMissing.length" class="form-hint" data-testid="gen-person-missing">{{ t('people.pipeline_missing', { steps: pipelineMissing.join(', ') }) }}</div>
+                  <label v-if="canUseLora" class="gen-face-swap" data-testid="gen-person-lora">
+                    <input type="checkbox" v-model="usePersonLora" data-testid="gen-person-lora-input" />
+                    {{ t('people.use_lora') }}
+                  </label>
                   <label v-if="showFaceSwap" class="gen-face-swap" data-testid="gen-face-swap">
                     <input type="checkbox" v-model="faceSwapOn" data-testid="gen-face-swap-input" />
                     {{ t('people.face_swap') }}
                   </label>
+                  <div v-if="canUseLora && !usePersonLora" class="form-hint" data-testid="gen-person-lora-off">{{ t('people.use_lora_off_hint') }}</div>
                   <div v-if="showFaceSwap" class="form-hint">{{ t('people.face_swap_hint') }}</div>
                 </div>
                 <div v-else class="form-hint" data-testid="gen-person-off">{{ peopleOffText }}</div>

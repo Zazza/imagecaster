@@ -59,6 +59,8 @@ export function CreateDescriptionFull(arg1:preset.SavedDescription):Promise<pres
 
 export function CreateHiresProfile(arg1:preset.HiresProfile):Promise<preset.HiresProfile>;
 
+export function CreatePerson(arg1:string,arg2:string,arg3:string,arg4:string):Promise<serverclient.Person>;
+
 export function CreatePreset(arg1:preset.Preset):Promise<preset.Preset>;
 
 export function CreateResolution(arg1:preset.Resolution):Promise<preset.Resolution>;
@@ -258,6 +260,8 @@ export function PersonSetRename(arg1:string,arg2:string):Promise<void>;
 export function PersonSetSummary():Promise<Array<people.SetSummary>>;
 
 export function PersonSetThumb(arg1:number):Promise<string>;
+
+export function PersonWithoutLoraStatus():Promise<string>;
 
 export function PickPeopleFolder():Promise<string>;
 

@@ -61,31 +61,23 @@ func tmPhotos(t *testing.T, n, seedBase int) ([]string, [][]byte) {
 	return paths, contents
 }
 
-func TestSubmitTraining_ModeAndNewPhotos(t *testing.T) {
+func TestSubmitTraining_ModeField(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name      string
 		mode      string
-		oldN      int
-		newN      int
 		wantMode  []string
 		modeField bool
 	}{
-		{name: "continue with new photos", mode: "continue", oldN: 6, newN: 4, wantMode: []string{"continue"}, modeField: true},
-		{name: "continue without new photos", mode: "continue", oldN: 10, newN: 0, wantMode: []string{"continue"}, modeField: true},
-		{name: "empty mode sends no mode field", mode: "", oldN: 10, newN: 0},
-		{name: "empty mode with new photos", mode: "", oldN: 7, newN: 3},
+		{name: "retrain", mode: "retrain", wantMode: []string{"retrain"}, modeField: true},
+		{name: "full", mode: "full", wantMode: []string{"full"}, modeField: true},
+		{name: "empty mode sends no mode field", mode: ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			c, rec := newTrServer(t, http.StatusAccepted, trJobJSON)
-			oldPaths, oldData := tmPhotos(t, tt.oldN, 0)
-			var newPaths []string
-			var newData [][]byte
-			if tt.newN > 0 {
-				newPaths, newData = tmPhotos(t, tt.newN, 100)
-			}
+			paths, data := tmPhotos(t, 10, 0)
 
 			job, err := c.SubmitTraining(context.Background(), TrainRequest{
 				Name:      "anna",
@@ -93,8 +85,7 @@ func TestSubmitTraining_ModeAndNewPhotos(t *testing.T) {
 				Base:      "Z-Image",
 				Client:    "inst-1",
 				ClientRef: "inst-1:train:anna",
-				Photos:    oldPaths,
-				NewPhotos: newPaths,
+				Photos:    paths,
 				Mode:      tt.mode,
 			})
 
@@ -108,15 +99,41 @@ func TestSubmitTraining_ModeAndNewPhotos(t *testing.T) {
 			} else {
 				assert.False(t, ok, "mode field must be absent, got %v", got)
 			}
-			assert.ElementsMatch(t, oldData, mp.files["photos"])
-			if tt.newN > 0 {
-				assert.ElementsMatch(t, newData, mp.files["new_photos"])
-			} else {
-				assert.Empty(t, mp.files["new_photos"])
-			}
+			assert.ElementsMatch(t, data, mp.files["photos"])
+			assert.Empty(t, mp.files["new_photos"])
 			assert.Equal(t, []string{"anna"}, mp.fields["name"])
 		})
 	}
+}
+
+func TestCreatePerson_PostsJSON(t *testing.T) {
+	t.Parallel()
+	c, rec := newTrServer(t, http.StatusOK, `{"person":{"name":"anna","trigger":"anna_woman","gender":"woman","base":"Z-Image","lora":"","identity":false,"previous":false}}`)
+
+	p, err := c.CreatePerson(context.Background(), "anna", "woman", "", "Аня")
+
+	require.NoError(t, err)
+	require.NotNil(t, p)
+	assert.Equal(t, "anna", p.Name)
+	assert.Equal(t, "", p.Lora)
+	assert.False(t, p.Identity)
+	req := rec.last(t)
+	assert.Equal(t, http.MethodPost, req.method)
+	assert.Equal(t, "/api/train/people", req.path)
+	assert.Equal(t, "application/json", req.ctype)
+	assert.JSONEq(t, `{"name":"anna","gender":"woman","base":"","display_name":"Аня"}`, string(req.body))
+}
+
+func TestCreatePerson_APIError(t *testing.T) {
+	t.Parallel()
+	c, _ := newTrServer(t, http.StatusConflict, `{"error":{"code":"display_taken","message":"display name is already used"}}`)
+
+	p, err := c.CreatePerson(context.Background(), "maria", "woman", "Z-Image", "Аня")
+
+	require.Nil(t, p)
+	var apiErr *TrainAPIError
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, "display_taken", apiErr.Code)
 }
 
 func TestRollbackPerson_Posts(t *testing.T) {
