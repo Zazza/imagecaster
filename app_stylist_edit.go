@@ -244,6 +244,9 @@ func runStylistEdit(eng stylistEditEngine, sessions mcp.AppSessionItems, p mcp.S
 		return nil, fmt.Errorf("ИИ не подготовил изменение кадра: %w", err)
 	}
 	prompt := prepared + stylistEditPreserve
+	if p.HairOnly {
+		prompt += " " + mcp.StylistHairOnlySuffix
+	}
 	var res *generation.GenerateImageResult
 	if p.Editor == nil {
 		res, err = eng.KleinEdit(source, prompt, p.Seed)

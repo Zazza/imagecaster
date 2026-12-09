@@ -374,7 +374,8 @@ func TestAgentSessions_WritesToAgentSession(t *testing.T) {
 
 func TestBuildLookInstruction_OutfitReplacesClothing(t *testing.T) {
 	t.Parallel()
-	got := buildLookInstruction(Look{Outfit: "a navy suit"})
+	got, err := buildLookInstruction(Look{Outfit: "a navy suit"})
+	require.NoError(t, err)
 	assert.Contains(t, got, "Replace the current clothing with")
 	assert.Contains(t, got, "a navy suit")
 }
@@ -433,7 +434,8 @@ func TestStylistTry_ThreeVariants(t *testing.T) {
 	edits := eng.editCalls()
 	require.Len(t, edits, 3)
 	seeds := map[int64]bool{}
-	want := buildLookInstruction(Look{Outfit: "a navy suit", Makeup: "red lipstick"})
+	want, err := buildLookInstruction(Look{Outfit: "a navy suit", Makeup: "red lipstick"})
+	require.NoError(t, err)
 	for i, c := range edits {
 		assert.Equal(t, data, styDecodeB64(t, c.image), "call %d must use the original photo", i)
 		assert.Equal(t, want, c.instruction)
@@ -750,7 +752,8 @@ func TestBuildLookInstruction(t *testing.T) {
 
 	t.Run("every non-empty field is in the text in fixed order", func(t *testing.T) {
 		t.Parallel()
-		got := buildLookInstruction(full)
+		got, err := buildLookInstruction(full)
+		require.NoError(t, err)
 		order := []string{full.HairCut, full.HairColor, full.Outfit, full.Glasses, full.Makeup, full.Free}
 		prev := -1
 		for _, v := range order {
@@ -776,21 +779,26 @@ func TestBuildLookInstruction(t *testing.T) {
 	for _, tt := range single {
 		t.Run("single field "+tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := buildLookInstruction(tt.look)
+			got, err := buildLookInstruction(tt.look)
+			require.NoError(t, err)
 			assert.Contains(t, got, tt.value)
 		})
 	}
 
 	t.Run("empty fields give no phrases", func(t *testing.T) {
 		t.Parallel()
-		got := strings.ToLower(buildLookInstruction(Look{HairCut: "bob-XYZ"}))
+		raw, err := buildLookInstruction(Look{HairCut: "bob-XYZ"})
+		require.NoError(t, err)
+		got := strings.ToLower(raw)
 		assert.NotContains(t, got, "glasses")
 		assert.NotContains(t, got, "makeup")
 	})
 
 	t.Run("glasses none means removal", func(t *testing.T) {
 		t.Parallel()
-		got := strings.ToLower(buildLookInstruction(Look{Glasses: "none"}))
+		raw, err := buildLookInstruction(Look{Glasses: "none"})
+		require.NoError(t, err)
+		got := strings.ToLower(raw)
 		assert.Contains(t, got, "glasses")
 		removal := strings.Contains(got, "remov") || strings.Contains(got, "without") ||
 			strings.Contains(got, "take off") || strings.Contains(got, "no glasses")
@@ -809,7 +817,8 @@ func TestBuildLookInstruction(t *testing.T) {
 	for _, tt := range suffixCases {
 		t.Run("preserve suffix "+tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := buildLookInstruction(tt.look)
+			got, err := buildLookInstruction(tt.look)
+			require.NoError(t, err)
 			lower := strings.ToLower(got)
 			lastIdx := 0
 			if tt.last != "" {
@@ -1075,7 +1084,8 @@ func TestStylistTry_FaceNotProtected(t *testing.T) {
 
 func TestBuildLookInstruction_Headwear(t *testing.T) {
 	t.Parallel()
-	got := buildLookInstruction(Look{Headwear: "a red beret-XYZ"})
+	got, err := buildLookInstruction(Look{Headwear: "a red beret-XYZ"})
+	require.NoError(t, err)
 	assert.Contains(t, got, "Put on a red beret-XYZ.")
 }
 
@@ -1172,7 +1182,8 @@ func TestBuildLookInstruction_KeepSuffix(t *testing.T) {
 	t.Parallel()
 	const suffix = "Keep the person's face, identity, head position and angle, pose and background unchanged."
 	for _, l := range []Look{{HairCut: "bob"}, {Glasses: "none"}, {Headwear: "a cap", Makeup: "nude", Free: "freckles"}} {
-		got := buildLookInstruction(l)
+		got, err := buildLookInstruction(l)
+		require.NoError(t, err)
 		assert.True(t, strings.HasSuffix(got, suffix), "instruction must end with keep suffix: %q", got)
 	}
 }
@@ -1201,11 +1212,14 @@ func TestBuildLookInstruction_NoLooseStrands(t *testing.T) {
 	t.Parallel()
 	const phrase = "No loose strands of hair across the cheeks or eyes."
 
-	got := buildLookInstruction(Look{HairCut: "bob-XYZ", HairColor: "copper", Outfit: "a coat"})
+	got, err := buildLookInstruction(Look{HairCut: "bob-XYZ", HairColor: "copper", Outfit: "a coat"})
+	require.NoError(t, err)
 	assert.Contains(t, got, "Change the hairstyle to bob-XYZ. "+phrase)
 	assert.Equal(t, 1, strings.Count(got, phrase))
 
 	for _, l := range []Look{{HairColor: "copper"}, {Outfit: "a coat"}, {Headwear: "a cap"}, {Glasses: "none"}} {
-		assert.NotContains(t, buildLookInstruction(l), phrase, "look %+v", l)
+		got, err := buildLookInstruction(l)
+		require.NoError(t, err)
+		assert.NotContains(t, got, phrase, "look %+v", l)
 	}
 }

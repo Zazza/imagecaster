@@ -27,6 +27,7 @@ const DEFAULT_VARIANTS = 3
 const image = ref('')
 const wish = ref('')
 const count = ref(DEFAULT_VARIANTS)
+const hairOnly = ref(false)
 const instructions = ref([])
 const plannedFor = ref('')
 const planning = ref(false)
@@ -39,7 +40,7 @@ const openSection = ref('photo')
 let revision = 0
 let fileSequence = 0
 let disposed = false
-const fingerprint = computed(() => JSON.stringify([image.value, wish.value, count.value]))
+const fingerprint = computed(() => JSON.stringify([image.value, wish.value, count.value, hairOnly.value]))
 const countValid = computed(() => Number.isInteger(count.value) && count.value >= 1 && count.value <= MAX_VARIANTS)
 const busy = computed(() => planning.value || submitting.value || reading.value)
 const validPlan = computed(() => plannedFor.value === fingerprint.value && countValid.value && instructions.value.length === count.value && instructions.value.every(v => v.trim() && [...v].length <= MAX_INSTRUCTION))
@@ -73,7 +74,9 @@ async function plan() {
   const version = revision
   const key = fingerprint.value
   try {
-    const result = await api.stylistSourcePlan({ image_base64: image.value, wish: wish.value, count: count.value, locale: locale.value })
+    const request = { image_base64: image.value, wish: wish.value, count: count.value, locale: locale.value }
+    if (hairOnly.value) request.hair_only = true
+    const result = await api.stylistSourcePlan(request)
     if (disposed || revision !== version) return
     if (!Array.isArray(result) || result.length !== count.value || !result.every(v => typeof v === 'string' && v.trim() && [...v].length <= MAX_INSTRUCTION)) throw new Error(t('source.invalid_plan'))
     instructions.value = [...result]
@@ -97,6 +100,7 @@ async function run() {
     const selected = editor.snapshot()
     const snapshot = { model: selected.model, loras: (selected.loras || []).map(lora => ({ ...lora })) }
     const request = { image_base64: image.value, instructions: [...instructions.value], editor: snapshot }
+    if (hairOnly.value) request.hair_only = true
     if (person.value) Object.assign(request, { person: person.value, base: base.value, face_swap: !!(swapAvailable.value && faceSwap.value) })
     if (person.value && !props.useLora) request.no_lora = true
     const result = await api.stylistSourceShoot(request)
@@ -155,6 +159,9 @@ async function run() {
             <div class="form-group">
               <label class="form-label" for="source-wish">{{ t('source.wish') }}</label>
               <textarea id="source-wish" v-model="wish" rows="3" class="form-textarea" :maxlength="MAX_INSTRUCTION" :disabled="locked || submitting" data-testid="source-wish" :placeholder="t('source.placeholder')"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label"><input v-model="hairOnly" type="checkbox" :disabled="locked || submitting" data-testid="source-hair-only" /> {{ t('source.hair_only') }}</label>
             </div>
             <div class="form-group">
               <label class="form-label" for="source-count">{{ t('source.count') }}</label>

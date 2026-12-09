@@ -28,6 +28,7 @@ type ShootFrameParams struct {
 	RestoreAligned    bool                         `json:"restore_aligned,omitempty"`
 	Editor            *generation.PostEditorParams `json:"editor,omitempty"`
 	SourcePose        bool                         `json:"source_pose,omitempty"`
+	HairOnly          bool                         `json:"hair_only,omitempty"`
 	SourceItemID      int64                        `json:"source_item_id,omitempty"`
 	SourceSessionID   int64                        `json:"source_session_id,omitempty"`
 	EditInstruction   string                       `json:"edit_instruction,omitempty"`

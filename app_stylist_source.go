@@ -21,6 +21,7 @@ type StylistSourceShootRequest struct {
 	Person       string                       `json:"person,omitempty"`
 	Base         string                       `json:"base,omitempty"`
 	NoLora       bool                         `json:"no_lora,omitempty"`
+	HairOnly     bool                         `json:"hair_only,omitempty"`
 	FaceSwap     bool                         `json:"face_swap,omitempty"`
 	ImageBase64  string                       `json:"image_base64"`
 	Instructions []string                     `json:"instructions"`
@@ -81,7 +82,7 @@ func enqueueSourceVariants(st stylistSettings, q stylistQueue, sessions sourceVa
 	frames := []StylistFrame{}
 	params := map[int64]shootParamsFrame{}
 	for _, instruction := range instructions {
-		p := mcp.ShootFrameParams{SourcePose: true, SourceItemID: id, SourceSessionID: item.SessionID, EditInstruction: instruction, Editor: editor, Model: editor.Model, Shot: instruction, ToFolder: true}
+		p := mcp.ShootFrameParams{SourcePose: true, HairOnly: req.HairOnly, SourceItemID: id, SourceSessionID: item.SessionID, EditInstruction: instruction, Editor: editor, Model: editor.Model, Shot: instruction, ToFolder: true}
 		if req.target != nil {
 			t := req.target
 			p.Person, p.Base = t.person.Name, t.base

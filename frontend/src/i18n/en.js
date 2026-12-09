@@ -1722,6 +1722,7 @@ export const en = {
   "source.photo": "Source photo",
   "source.upload_hint": "Upload a source photo on the right to get pose suggestions.",
   "source.wish": "Pose preferences",
+  "source.hair_only": "Hair only",
   "source.placeholder": "Suggest more natural poses with relaxed arms…",
   "source.count": "Number of variants",
   "source.plan": "Suggest poses",

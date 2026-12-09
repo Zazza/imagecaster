@@ -179,7 +179,8 @@ func TestStylistTry_WithoutGarmentUsesKleinEdit(t *testing.T) {
 	plain, tries := eng.calls()
 	assert.Equal(t, 2, plain)
 	assert.Empty(t, tries)
-	want := buildLookInstruction(Look{Outfit: "a navy suit"})
+	want, err := buildLookInstruction(Look{Outfit: "a navy suit"})
+	require.NoError(t, err)
 	for _, c := range eng.editCalls() {
 		assert.Equal(t, want, c.instruction)
 	}

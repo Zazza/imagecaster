@@ -71,6 +71,7 @@ func (a AgentSessions) AddToSession(imageBase64 string, info json.RawMessage, so
 }
 
 type Look struct {
+	HairOnly  bool   `json:"hair_only,omitempty"`
 	HairCut   string `json:"hair_cut,omitempty"`
 	HairColor string `json:"hair_color,omitempty"`
 	Outfit    string `json:"outfit,omitempty"`
@@ -100,10 +101,16 @@ const (
 	stylistItemNote     = "Варианты — в приложении, в той же сессии, что и исходное фото; человек открывает их там. Для уточнения снова передай item = source_item (не id варианта). Файлы не открывай: фото не покидают локальную сеть."
 	stylistDescribe     = "Describe this photo for a stylist, in short lines, using neutral factual words.\nBody: build and visible proportions (shoulders, waist, hips, legs) as they appear; how much of the body is visible.\nSkin: skin tone as it appears in this photo, and note that the lighting may change how it looks.\nHair: length (where it ends), cut, color, texture, parting, how it is styled now.\nEyewear: none, or frame shape and color.\nClothing: each visible garment on its own line with type, silhouette and fit, length, neckline, sleeves, fabric and texture, exact colors, print or pattern and its scale, fastenings (buttons, zip, ties), details (pockets, seams, trims).\nAccessories: jewelry, hats, bags, shoes, or none.\nMakeup: lips and eyes, or none.\nBackground and lighting: one line.\nIf the photo shows only a garment with no person, skip Body, Skin, Hair and Makeup and describe the garment alone in the same detail.\nDescribe only what is visible. Do not guess age, face shape or skin undertone."
 	stylistNoStrands    = "No loose strands of hair across the cheeks or eyes."
+	stylistBrowsMatch   = "Give the eyebrows a shade that matches the new hair."
+	stylistTintSuffix   = "Keep the clothing, the jewelry, the makeup, the headwear and the glasses exactly as in the original photo."
+	stylistHairOnlyErr  = "hair_only: задай hair_cut или hair_color — в причёске нечего менять"
+	hairOnlyGarmentErr  = "hair_only меняет только причёску и не сочетается с garment_path: убери hair_only или фото вещи"
 	faceOriginal        = "original"
 	faceNotProtected    = "not protected: "
 	stylistCheck        = "Look at the person in this photo and describe their current styling in four short lines:\nHair: length (where it ends), cut name, color.\nEyewear: none, or frame shape/color and whether lenses are clear or tinted.\nOuter clothing: garment type, material, color.\nMakeup: lips and eyes.\nDescribe only what is visible."
 )
+
+const StylistHairOnlySuffix = "Keep the hair color, the eyebrows, the clothing, the jewelry, the makeup, the headwear and the glasses exactly as in the original photo."
 
 var itemSchema = map[string]any{"type": "string", "description": "фото из приложения вместо photo_path: \"active\" — фото, открытое сейчас в приложении, или id элемента сессии строкой, например \"42\" (item из ответа stylist_describe или source_item); варианты кладутся в ту же сессию"}
 
@@ -122,17 +129,41 @@ var retouchSchema = prop("ретушь после правки (или без lo
 var lookSchema = prop("образ (по-английски): hair_cut, hair_color, outfit, headwear, glasses (\"none\" — снять; для очков пиши \"clear lenses\", иначе стёкла тонируются), makeup, free — любые поля", "object",
 	map[string]any{"properties": map[string]any{
 		"hair_cut": prop("стрижка", "string"), "hair_color": prop("цвет волос", "string"),
-		"outfit": prop("одежда", "string"), "headwear": prop("головной убор", "string"),
+		"hair_only": prop("только причёска: применяются только hair_cut и hair_color (без них — отказ); с hair_color брови получают оттенок под новый цвет; без hair_color брови, как и цвет волос, остаются исходными; одежда, украшения, макияж, головной убор и очки остаются как на исходном фото; остальные поля look игнорируются, garment_path не сочетается", "boolean"),
+		"outfit":    prop("одежда", "string"), "headwear": prop("головной убор", "string"),
 		"glasses": prop("очки", "string"),
 		"makeup":  prop("макияж", "string"), "free": prop("прочие изменения", "string"),
 	}})
 
-func buildLookInstruction(l Look) string {
+func (l Look) hairOnly() Look {
+	return Look{HairOnly: true, HairCut: l.HairCut, HairColor: l.HairColor}
+}
+
+func buildLookInstruction(l Look) (string, error) {
 	var parts []string
 	add := func(format, v string) {
 		if v = strings.TrimSpace(v); v != "" {
 			parts = append(parts, fmt.Sprintf(format, strings.TrimRight(v, ". ")))
 		}
+	}
+	if l.HairOnly {
+		cut := strings.TrimRight(strings.TrimSpace(l.HairCut), ". ")
+		tint := strings.TrimRight(strings.TrimSpace(l.HairColor), ". ")
+		if cut == "" && tint == "" {
+			return "", errors.New(stylistHairOnlyErr)
+		}
+		add("Change the hairstyle to %s.", cut)
+		if cut != "" {
+			parts = append(parts, stylistNoStrands)
+		}
+		if tint != "" {
+			add("Change the hair color to %s.", tint)
+			parts = append(parts, stylistBrowsMatch, stylistTintSuffix)
+		} else {
+			parts = append(parts, StylistHairOnlySuffix)
+		}
+		parts = append(parts, stylistKeepSuffix)
+		return strings.Join(parts, " "), nil
 	}
 	add("Change the hairstyle to %s.", l.HairCut)
 	if strings.TrimSpace(l.HairCut) != "" {
@@ -151,7 +182,7 @@ func buildLookInstruction(l Look) string {
 	add("Apply makeup: %s.", l.Makeup)
 	add("%s.", l.Free)
 	parts = append(parts, stylistKeepSuffix)
-	return strings.Join(parts, " ")
+	return strings.Join(parts, " "), nil
 }
 
 func lookLabel(l Look) string {
@@ -350,10 +381,19 @@ func readGarmentArg(args map[string]any, eng StylistEngine) (string, StylistGarm
 
 func stylistTry(eng StylistEngine, sessions AppSessions, src photoSource, look Look, retouch faceguard.Retouch, count int, garment string, ge StylistGarmentEngine) (string, error) {
 	photo := src.img
+	if look.HairOnly {
+		look = look.hairOnly()
+	}
 	if look == (Look{}) && garment == "" {
 		return stylistRetouchOnly(eng, sessions, src, retouch)
 	}
-	instruction := buildLookInstruction(look)
+	instruction, err := buildLookInstruction(look)
+	if err != nil {
+		return "", err
+	}
+	if garment != "" && look.HairOnly {
+		return "", errors.New(hairOnlyGarmentErr)
+	}
 	pts, face := faceLandmarksFor(eng, photo, look)
 	protect := pts != nil
 	label := lookLabel(look)
@@ -785,6 +825,7 @@ func registerStylistTools(s *Server) {
 			"Фото — photo_path (варианты в сессию «Стилист») или item: \"active\" — открытое в приложении, либо id элемента (варианты в ту же сессию). " +
 			"Вещь по фото — garment_path: фото вещи уходит в правку второй картинкой, вещь переносится с фото (цвет, узор, длина); фото лучше давать НА ЧЕЛОВЕКЕ — лежащий без тела комплект модель собирает сама и может слить предметы. Цвет/узор текстом НЕ описывать; но СТРУКТУРУ комплекта указать можно и нужно (напр. «a two-piece set: a separate top and separate bottoms»); look можно не указывать. " +
 			"Варианты различаются сидом (слабо) — разные идеи давай разными вызовами. Уточнение — снова stylist_try с тем же photo_path или item = source_item и полным изменённым look (правка поверх правки не делается). " +
+			"Только причёска — look.hair_only: true: меняются только hair_cut и hair_color (без них — отказ); с hair_color брови получают оттенок под новый цвет; без hair_color брови, как и цвет волос, остаются исходными; одежда, украшения, макияж, головной убор и очки остаются как на исходном фото. Остальные поля look в этом режиме игнорируются, garment_path с ним не сочетается. " +
 			"retouch — честная ретушь после правки: тени под глазами, зубы, белки, цвет глаз, свет, ширина лица (face_width); тон кожи (skin_tone=\"original\" — как на исходном фото, skin_lightness — темнее/светлее) — только по просьбе человека и только вместе с look; без look — только ретушь, один вариант, без генерации. " +
 			"Черты лица (глаза, нос, рот) после правки вклеиваются с исходного фото по точкам лица в тоне правки, кожа лица — от правки; с очками (glasses) лицо не вклеивается — поле face в ответе говорит, защищено ли лицо. Если лицо не совпало (модель повернула голову), на правке другой человек (не совпали мелкие детали кожи) или фон сменился (модель не опиралась на фото), вариант перегенерируется, до 3 попыток (поле attempts); не вышло — поле problem, скажи человеку. Поле skin у варианта — правка заметно осветлила кожу: скажи человеку и предложи retouch.skin_tone=\"original\". " +
 			"Ответ: id элементов сессии и check — короткое описание результата локальной vision-моделью (тонировку стёкол не различает). Картинок и путей в ответе нет.",

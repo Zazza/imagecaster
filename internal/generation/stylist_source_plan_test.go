@@ -230,3 +230,109 @@ func TestPrepareSourcePoseKeepsApprovedFinalPoseAndExactPhoto(t *testing.T) {
 	assert.Equal(t, final, got)
 	assert.Equal(t, 1, calls)
 }
+
+func TestPlanSourcePosesHairOnlyMode(t *testing.T) {
+	for _, locale := range []string{"ru", "en"} {
+		t.Run(locale, func(t *testing.T) {
+			db := openTestDB(t)
+			require.NoError(t, db.SetSetting("llm_analyze_model", "hair-vision"))
+			image := "data:image/png;base64," + makePNGBase64(t, 32, 32)
+			const wish = "Short hairstyles for an oval face"
+			want := []string{"Short bob (wig).", "Low chignon.", "Long Hollywood waves."}
+			var systems []string
+			svc := newTestService(t, db, &mockLLM{chatVisionFn: func(model, system, user, source string, _ float64, _ int) (string, error) {
+				assert.Equal(t, "hair-vision", model)
+				assert.Equal(t, image, source, "vision must see the exact original, including a data URL prefix")
+				assert.Contains(t, user, wish)
+				assert.Contains(t, user, strconv.Itoa(len(want)))
+				assert.Regexp(t, map[string]string{"ru": `(?i)russian|русск|"ru"`, "en": `(?i)english|английск|"en"`}[locale], system+"\n"+user)
+				systems = append(systems, system)
+				return sourcePlanReply(t, want...), nil
+			}}, &mockSD{})
+
+			poses, err := svc.PlanSourcePoses(SourcePosePlanParams{ImageBase64: image, Wish: wish, Count: len(want), Locale: locale})
+			require.NoError(t, err)
+			assert.Equal(t, want, poses)
+
+			got, err := svc.PlanSourcePoses(SourcePosePlanParams{ImageBase64: image, Wish: wish, Count: len(want), Locale: locale, HairOnly: true})
+			require.NoError(t, err)
+			assert.Equal(t, want, got, "the reply is validated by the same rules")
+			require.Len(t, systems, 2)
+			poseBrief, hairBrief := strings.ToLower(systems[0]), strings.ToLower(systems[1])
+			assert.NotEqual(t, systems[0], systems[1], "the hairstyle mode must not reuse the pose brief")
+			for _, concept := range []string{
+				`hairstyle|haircut|wig|hairdo`,
+				`distinct|different|vary`,
+				`cloth|outfit|garment`,
+				`identity|face`,
+				`background|scene|pose`,
+				`preserv|unchanged|keep|same|do not change`,
+				`json`,
+				`count`,
+			} {
+				assert.Regexp(t, concept, hairBrief)
+			}
+			assert.NotRegexp(t, `pose editor|pose improvements|pose-edit|pose edit`, hairBrief, "the hairstyle mode must not ask for pose edits")
+			assert.NotRegexp(t, `hairstyle|haircut|wig|hairdo`, poseBrief, "the pose mode keeps its brief as before")
+		})
+	}
+}
+
+func TestPlanSourcePosesHairOnlyModeValidatesBeforeVision(t *testing.T) {
+	valid := makePNGBase64(t, 32, 32)
+	for _, tc := range []struct {
+		name   string
+		mutate func(*SourcePosePlanParams)
+	}{
+		{"missing image", func(p *SourcePosePlanParams) { p.ImageBase64 = "" }},
+		{"zero count", func(p *SourcePosePlanParams) { p.Count = 0 }},
+		{"too many variants", func(p *SourcePosePlanParams) { p.Count = sourcePlanTestMaxInstructions + 1 }},
+		{"too long wish", func(p *SourcePosePlanParams) { p.Wish = strings.Repeat("я", sourcePlanTestMaxRunes+1) }},
+		{"unsupported locale", func(p *SourcePosePlanParams) { p.Locale = "de" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := SourcePosePlanParams{ImageBase64: valid, Wish: "Short hairstyles", Count: 1, Locale: "en", HairOnly: true}
+			tc.mutate(&p)
+			calls := 0
+			svc := newTestService(t, openTestDB(t), &mockLLM{chatVisionFn: func(_, _, _, _ string, _ float64, _ int) (string, error) {
+				calls++
+				return sourcePlanReply(t, "Short bob (wig)."), nil
+			}}, &mockSD{})
+			got, err := svc.PlanSourcePoses(p)
+			require.Error(t, err)
+			assert.Empty(t, got)
+			assert.Zero(t, calls)
+		})
+	}
+}
+
+func TestPlanSourcePosesHairOnlyModeRejectsInvalidVisionPlan(t *testing.T) {
+	for _, tc := range []struct {
+		name, reply string
+	}{
+		{name: "too few", reply: sourcePlanReply(t, "Short bob (wig).")},
+		{name: "too many", reply: sourcePlanReply(t, "Short bob (wig).", "Low chignon.", "Long Hollywood waves.")},
+		{name: "blank", reply: sourcePlanReply(t, "Short bob (wig).", " \n ")},
+		{name: "duplicate", reply: sourcePlanReply(t, "Short bob (wig).", "Short bob (wig).")},
+		{name: "not JSON", reply: "Two hairstyles: a short bob and a low chignon"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := newTestService(t, openTestDB(t), &mockLLM{chatVisionFn: func(_, _, _, _ string, _ float64, _ int) (string, error) { return tc.reply, nil }}, &mockSD{})
+			got, err := svc.PlanSourcePoses(SourcePosePlanParams{ImageBase64: makePNGBase64(t, 32, 32), Count: 2, Locale: "en", HairOnly: true})
+			require.Error(t, err)
+			assert.Empty(t, got)
+		})
+	}
+}
+
+func TestPlanSourcePosesHairOnlyModeNeverSendsPhotoToRemoteVision(t *testing.T) {
+	calls := 0
+	svc := newTestServiceURL(t, openTestDB(t), &mockLLM{chatVisionFn: func(_, _, _, _ string, _ float64, _ int) (string, error) {
+		calls++
+		return sourcePlanReply(t, "Short bob (wig)."), nil
+	}}, "https://vision.example.com")
+	got, err := svc.PlanSourcePoses(SourcePosePlanParams{ImageBase64: makePNGBase64(t, 32, 32), Count: 1, Locale: "en", HairOnly: true})
+	require.ErrorIs(t, err, ErrVisionNotLocal)
+	assert.Empty(t, got)
+	assert.Zero(t, calls)
+}
