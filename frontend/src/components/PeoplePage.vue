@@ -11,6 +11,7 @@ const sets = ref([])
 const source = ref('folder')
 const setKey = ref('')
 const withoutLora = ref('')
+const faceFiles = ref([])
 const busyNames = computed(() => shownJobs.value.map(j => j.name))
 const MIN_SET = 10
 const chosenSet = computed(() => sets.value.find(x => x.key === setKey.value) || null)
@@ -201,16 +202,37 @@ async function train() {
 }
 
 const canCreate = computed(() => withoutLora.value === 'ok' && NAME_RE.test(name.value.trim()) && !!base.value && !busy.value)
+const canPickFace = computed(() => withoutLora.value === 'ok' && available.value && faceReady.value && !busy.value)
+
+async function pickFaceFiles() {
+  try {
+    const picked = await api.pickFacePhotos()
+    if (picked?.length) faceFiles.value = [...picked]
+  } catch (e) {
+    error.value = errorText(e)
+  }
+}
 
 async function createPerson() {
   busy.value = true
   error.value = ''
+  const files = faceFiles.value
   try {
-    await api.createPerson(name.value.trim(), gender.value, base.value, source.value === 'set' ? setKey.value : displayName.value.trim())
+    const person = await api.createPerson(name.value.trim(), gender.value, base.value, source.value === 'set' ? setKey.value : displayName.value.trim())
     name.value = ''
     displayName.value = ''
+    faceFiles.value = []
+    let faceError = ''
+    if (files.length && person?.name) {
+      try {
+        await api.addPersonIdentityFiles(files, person.name)
+      } catch (e) {
+        faceError = errorText(e)
+      }
+    }
     await loadPeople()
     await loadSets()
+    if (faceError) error.value = t('people.create_face_failed', { error: faceError })
   } catch (e) {
     error.value = errorText(e)
   } finally {
@@ -376,7 +398,14 @@ onUnmounted(() => {
           <button class="btn btn-primary" :disabled="!canTrain" data-testid="people-train" @click="train">{{ busy ? t('people.uploading') : t('people.train') }}</button>
         </div>
         <div class="people-create">
-          <button class="btn btn-secondary" :disabled="!canCreate" data-testid="people-create" @click="createPerson">{{ t('people.create') }}</button>
+          <div class="people-create-row">
+            <button class="btn btn-secondary" :disabled="!canCreate" data-testid="people-create" @click="createPerson">{{ t('people.create') }}</button>
+            <button class="btn btn-secondary" :disabled="!canPickFace" :title="faceReady ? t('people.face_pick_hint') : t('people.identity_unavailable')" data-testid="people-face-pick" @click="pickFaceFiles">{{ t('people.face_pick') }}</button>
+          </div>
+          <div v-if="faceFiles.length" class="people-create-row">
+            <span class="text-dim" data-testid="people-face-count">{{ t('people.face_picked', { n: faceFiles.length }) }}</span>
+            <button class="btn btn-sm btn-secondary" :disabled="busy" data-testid="people-face-clear" @click="faceFiles = []">{{ t('people.face_clear') }}</button>
+          </div>
           <div class="form-hint" data-testid="people-create-hint">{{ withoutLora === 'ok' ? t('people.create_hint') : t('people.create_unavailable') }}</div>
         </div>
       </div>
@@ -446,6 +475,8 @@ onUnmounted(() => {
 .people-hint { margin: 4px 0 8px; font-size: 12px; }
 .people-check { display: flex; align-items: center; gap: 8px; }
 .people-source { display: flex; gap: 6px; }
+.people-create { display: flex; flex-direction: column; gap: 6px; }
+.people-create-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .people-error { color: var(--danger, #e5484d); }
 .people-badge { font-size: 11px; padding: 1px 6px; border-radius: 8px; border: 1px solid var(--border); color: var(--text-dim, inherit); }
 .people-badge-on { border-color: var(--accent); color: var(--accent); }

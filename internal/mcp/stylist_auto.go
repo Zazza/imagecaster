@@ -9,7 +9,9 @@ import (
 	"github.com/Zazza/imagecaster/internal/stylist"
 )
 
-func (s *Server) stylistOptions(person string) ([]stylist.ShootOption, error) {
+var personLoraProp = prop("применять LoRA человека, по умолчанию true; false — цели съёмки без LoRA человека: годятся модели и стили, под которые у человека нет LoRA (лицо на съёмке ставится подменой face_swap)", "boolean")
+
+func (s *Server) stylistOptions(person string, loraOff bool) ([]stylist.ShootOption, error) {
 	if err := s.localOnly("автоподбор стилиста"); err != nil {
 		return nil, err
 	}
@@ -36,11 +38,14 @@ func (s *Server) stylistOptions(person string) ([]stylist.ShootOption, error) {
 	if err != nil {
 		return nil, fmt.Errorf("каталог LoRA: %w", err)
 	}
+	if loraOff {
+		return stylist.BuildShootOptionsNoLora(all, person, presets, compounds, models, loras)
+	}
 	return stylist.BuildShootOptions(all, person, presets, compounds, models, loras)
 }
 
 func (s *Server) suggestStylist(req stylist.SuggestRequest) (*stylist.SuggestResult, error) {
-	options, err := s.stylistOptions(req.Plan.Person)
+	options, err := s.stylistOptions(req.Plan.Person, req.LoraOff())
 	if err != nil {
 		return nil, err
 	}
@@ -74,9 +79,12 @@ func registerStylistAutoTools(s *Server) {
 	s.Register(Tool{
 		Name:        "stylist_shoot_options",
 		Description: "Стилист: доступные модели, пресеты и рабочие процессы для человека. Только каталог, без генерации и чтения фотографий. id можно закрепить в target при stylist_suggest.",
-		InputSchema: props(map[string]any{"person": prop("Имя из stylist_people", "string")}, "person"),
+		InputSchema: props(map[string]any{
+			"person":      prop("Имя из stylist_people", "string"),
+			"person_lora": personLoraProp,
+		}, "person"),
 		Handler: func(s *Server, args map[string]any) (string, error) {
-			options, err := s.stylistOptions(argString(args, "person"))
+			options, err := s.stylistOptions(argString(args, "person"), !optBool(args, "person_lora", true))
 			if err != nil {
 				return "", err
 			}
@@ -99,6 +107,7 @@ func registerStylistAutoTools(s *Server) {
 			}, "person", "frames"),
 			"target":         prop("Закреплённый id из stylist_shoot_options; пусто — подобрать", "string"),
 			"garment_outfit": prop("Состав одежды с фото вещи, только текст", "string"),
+			"person_lora":    personLoraProp,
 		}, "plan"),
 		Handler: func(s *Server, args map[string]any) (string, error) {
 			if err := s.localOnly("автоподбор стилиста"); err != nil {
@@ -111,6 +120,9 @@ func registerStylistAutoTools(s *Server) {
 			var req stylist.SuggestRequest
 			if err := json.Unmarshal(raw, &req); err != nil {
 				return "", fmt.Errorf("параметры автоподбора: %w", err)
+			}
+			if v, ok := args["person_lora"].(bool); ok {
+				req.UseLora = &v
 			}
 			result, err := s.suggestStylist(req)
 			if err != nil {

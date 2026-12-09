@@ -20,39 +20,56 @@ function styleBase(catalog, preset, overrides) {
   return modelBaseFor(catalog, styleModel(preset, overrides))
 }
 
-export function peopleForStyle(catalog, preset, overrides, people) {
-  if (!preset || !Array.isArray(people)) return []
-  const base = styleBase(catalog, preset, overrides)
-  if (!TRAIN_BASES.includes(base)) return []
-  return people.filter(p => personBase(p) === base)
-}
-
 export function canFaceSwap(person, featureOn) {
   return !!(featureOn && person?.identity)
+}
+
+export function personApplyState({ lora, face }) {
+  if (lora && face) return 'lora_face'
+  if (lora) return 'lora'
+  if (face) return 'face'
+  return 'none'
+}
+
+export function personUsableForStyle(person, base, swapOn) {
+  return (!!person?.lora && personBase(person) === base) || canFaceSwap(person, swapOn)
+}
+
+export function peopleForStyle(catalog, preset, overrides, people, swapOn = true) {
+  if (!preset || !Array.isArray(people)) return []
+  const base = styleBase(catalog, preset, overrides)
+  return people.filter(p => personUsableForStyle(p, base, swapOn))
 }
 
 export function hasLora(p) {
   return !!p?.lora
 }
 
-export function personOverride(catalog, preset, overrides, people, selectedName, faceSwap = false, useLora = true) {
-  if (!selectedName || peopleState(catalog, 'preset', preset, overrides, people) !== 'ok') return null
-  const base = peopleForStyle(catalog, preset, overrides, people).find(p => sameKey(personKey(p), selectedName) && hasLora(p))
-  const p = base || groupIdentity(peopleGroups(people).find(g => sameKey(g.key, selectedName)) || null)
-  if (!p) return null
-  const out = { name: p.name }
-  if (faceSwap && p.identity) out.face_swap = true
-  if (!useLora || !base) out.lora = false
+export function personOverride(catalog, preset, overrides, people, selectedName, faceSwap = false, useLora = true, swapOn = true) {
+  if (!selectedName || peopleState(catalog, 'preset', preset, overrides, people, swapOn) !== 'ok') return null
+  const group = peopleGroups(people).find(g => sameKey(g.key, selectedName)) || null
+  const base = groupLoraForBase(group, styleBase(catalog, preset, overrides))
+  const face = swapOn && faceSwap ? groupIdentity(group) : null
+  const lora = useLora ? base : null
+  if (!lora && !face) return null
+  const out = { name: (lora || face).name }
+  if (face) {
+    out.face_swap = true
+    if (face.name !== out.name) out.face_swap_name = face.name
+  }
+  if (!lora) out.lora = false
   return out
 }
 
-export function peopleState(catalog, mode, preset, overrides, people) {
+export function peopleState(catalog, mode, preset, overrides, people, swapOn = true) {
   if (!Array.isArray(people) || people.length === 0) return 'no_people'
   if (mode !== 'preset') return 'not_style'
   if (!preset) return 'no_style'
   if (!Array.isArray(catalog?.sd_models)) return 'no_catalog'
-  if (!TRAIN_BASES.includes(styleBase(catalog, preset, overrides))) return 'wrong_model'
-  if (peopleForStyle(catalog, preset, overrides, people).length === 0) return 'no_people_base'
+  if (peopleForStyle(catalog, preset, overrides, people, swapOn).length === 0) {
+    if (!styleModel(preset, overrides)) return 'no_style_model'
+    return 'no_people_base'
+  }
   return 'ok'
 }
 
@@ -73,7 +90,7 @@ export function peopleGroups(people) {
   const groups = []
   const byKey = new Map()
   for (const p of Array.isArray(people) ? people : []) {
-    if (!TRAIN_BASES.includes(personBase(p))) continue
+    if (!p?.identity && !(p?.lora && TRAIN_BASES.includes(personBase(p)))) continue
     const key = personKey(p)
     if (!key) continue
     let g = byKey.get(key.toLocaleLowerCase())
@@ -108,14 +125,14 @@ export function groupHasLoraForBase(group, base) {
   return !!groupLoraForBase(group, base)
 }
 
-export function pipelinePerson(catalog, stepModels, group) {
+export function pipelinePerson(catalog, stepModels, group, swapOn = true) {
   const loras = (stepModels || []).map(m => groupLoraForBase(group, modelBaseFor(catalog, m))?.name || '')
   const missing = loras.map((l, i) => (l ? 0 : i + 1)).filter(Boolean)
-  return { loras, missing, available: loras.some(Boolean) || !!groupIdentity(group) }
+  return { loras, missing, available: loras.some(Boolean) || canFaceSwap(groupIdentity(group), swapOn) }
 }
 
-export function pipelineOverride(catalog, stepModels, group, faceSwap = false, useLora = true) {
-  const pp = pipelinePerson(catalog, stepModels, group)
+export function pipelineOverride(catalog, stepModels, group, faceSwap = false, useLora = true, swapOn = true) {
+  const pp = pipelinePerson(catalog, stepModels, group, swapOn)
   if (!pp.available) return null
   const map = {}
   ;(stepModels || []).forEach(m => {

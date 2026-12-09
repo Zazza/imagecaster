@@ -1,5 +1,6 @@
 # Runtime data
 *.db
+*.db.bak-*
 
 # Build output (appicon.png и windows/icon.ico — исключения: нужны для иконки)
 build/*

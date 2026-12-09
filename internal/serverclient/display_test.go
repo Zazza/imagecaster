@@ -24,21 +24,21 @@ func TestSetPersonDisplay_PostsJSON(t *testing.T) {
 	}{
 		{
 			name:     "set name",
-			lora:     "natasha_curated",
-			display:  "Наташа",
+			lora:     "marina_test",
+			display:  "Марина",
 			replace:  false,
-			respBody: `{"person":{"name":"natasha_curated","base":"Z-Image","lora":"natasha_curated","display_name":"Наташа"}}`,
-			wantPath: "/api/train/people/natasha_curated/display",
-			wantDisp: "Наташа",
+			respBody: `{"person":{"name":"marina_test","base":"Z-Image","lora":"marina_test","display_name":"Марина"}}`,
+			wantPath: "/api/train/people/marina_test/display",
+			wantDisp: "Марина",
 		},
 		{
 			name:     "replace flag sent",
-			lora:     "natasha_curated_moss",
-			display:  "Наташа",
+			lora:     "marina_test_moss",
+			display:  "Марина",
 			replace:  true,
-			respBody: `{"person":{"name":"natasha_curated_moss","base":"Moss","display_name":"Наташа"}}`,
-			wantPath: "/api/train/people/natasha_curated_moss/display",
-			wantDisp: "Наташа",
+			respBody: `{"person":{"name":"marina_test_moss","base":"Moss","display_name":"Марина"}}`,
+			wantPath: "/api/train/people/marina_test_moss/display",
+			wantDisp: "Марина",
 		},
 		{
 			name:     "empty clears",
@@ -97,16 +97,16 @@ func TestSetPersonDisplay_APIErrors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c, _ := newTrServer(t, tt.status, `{"error":{"code":"`+tt.code+`","message":"natasha_old"}}`)
+			c, _ := newTrServer(t, tt.status, `{"error":{"code":"`+tt.code+`","message":"marina_old"}}`)
 
-			p, err := c.SetPersonDisplay(context.Background(), "natasha_curated", "Наташа", false)
+			p, err := c.SetPersonDisplay(context.Background(), "marina_test", "Марина", false)
 
 			assert.Nil(t, p)
 			var apiErr *TrainAPIError
 			require.True(t, errors.As(err, &apiErr), "want *TrainAPIError, got %T: %v", err, err)
 			assert.Equal(t, tt.status, apiErr.Status)
 			assert.Equal(t, tt.code, apiErr.Code)
-			assert.Equal(t, "natasha_old", apiErr.Message)
+			assert.Equal(t, "marina_old", apiErr.Message)
 		})
 	}
 }
@@ -118,7 +118,7 @@ func TestSubmitTraining_DisplayName(t *testing.T) {
 		display  string
 		wantSent bool
 	}{
-		{"non-empty sent", "Наташа", true},
+		{"non-empty sent", "Марина", true},
 		{"empty not sent", "", false},
 	}
 	for _, tt := range tests {
@@ -159,7 +159,7 @@ func TestPeople_DecodesDisplayName(t *testing.T) {
 		body string
 		want []string
 	}{
-		{"with names", `{"people":[{"name":"natasha_curated","display_name":"Наташа"},{"name":"anna"}]}`, []string{"Наташа", ""}},
+		{"with names", `{"people":[{"name":"marina_test","display_name":"Марина"},{"name":"anna"}]}`, []string{"Марина", ""}},
 		{"old server without field", `{"people":[{"name":"anna","base":"Z-Image"}]}`, []string{""}},
 	}
 	for _, tt := range tests {

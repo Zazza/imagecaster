@@ -214,13 +214,13 @@ describe('conditions 2–5: AddToSetDialog', () => {
 
   it('2: person select lists set keys, people display names and «+ Новый человек»', async () => {
     PersonSetSummary.mockImplementation(() => Promise.resolve([{ key: 'Кира', count: 3, front: 3, half: 0, profile: 0, last_added: '' }]))
-    ListPeople.mockImplementation(() => Promise.resolve([{ name: 'natasha_v1', lora: 'natasha_v1', base: 'Z-Image', display_name: 'Наташа' }]))
+    ListPeople.mockImplementation(() => Promise.resolve([{ name: 'marina_v1', lora: 'marina_v1', base: 'Z-Image', display_name: 'Марина' }]))
     const w = await mountDialog()
     const sel = findDeep(w, 'set-key')
     expect(sel).not.toBeNull()
     const texts = Array.from(sel.options).map(o => o.textContent.trim())
     expect(texts.some(s => s.includes('Кира'))).toBe(true)
-    expect(texts.some(s => s.includes('Наташа'))).toBe(true)
+    expect(texts.some(s => s.includes('Марина'))).toBe(true)
     expect(texts.some(s => s.includes('+ Новый человек'))).toBe(true)
   })
 
@@ -272,11 +272,11 @@ describe('conditions 2–5: AddToSetDialog', () => {
   })
 
   it('2: display name of a person (no set yet) can be chosen as key', async () => {
-    ListPeople.mockImplementation(() => Promise.resolve([{ name: 'natasha_v1', lora: 'natasha_v1', base: 'Z-Image', display_name: 'Наташа' }]))
+    ListPeople.mockImplementation(() => Promise.resolve([{ name: 'marina_v1', lora: 'marina_v1', base: 'Z-Image', display_name: 'Марина' }]))
     const w = await mountDialog(['/p/a.jpg'])
-    await pickExisting(w, 'Наташа')
+    await pickExisting(w, 'Марина')
     await click(findDeep(w, 'set-add'))
-    expect(calls()[0]).toMatchObject({ path: '/p/a.jpg', key: 'Наташа' })
+    expect(calls()[0]).toMatchObject({ path: '/p/a.jpg', key: 'Марина' })
   })
 
   it('3: pick_face — faces are clickable, click resends with face_index, then continues', async () => {

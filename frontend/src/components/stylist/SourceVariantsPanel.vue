@@ -9,7 +9,7 @@ import { readImageFile } from '../../imageFile.js'
 import { b64Url } from '../../imageDataUrl.js'
 import { usePostEditor } from '../../composables/usePostEditor.js'
 import EditorSettings from '../post/SettingsPanel.vue'
-const props = defineProps({ locked: Boolean, faceSwapOn: Boolean })
+const props = defineProps({ locked: Boolean, faceSwapOn: Boolean, useLora: { type: Boolean, default: true } })
 const person = ref('')
 const base = ref('')
 const faceSwap = ref(false)
@@ -98,6 +98,7 @@ async function run() {
     const snapshot = { model: selected.model, loras: (selected.loras || []).map(lora => ({ ...lora })) }
     const request = { image_base64: image.value, instructions: [...instructions.value], editor: snapshot }
     if (person.value) Object.assign(request, { person: person.value, base: base.value, face_swap: !!(swapAvailable.value && faceSwap.value) })
+    if (person.value && !props.useLora) request.no_lora = true
     const result = await api.stylistSourceShoot(request)
     if (result?.job_ids?.length) {
       adoptSourceFrames(result.job_ids)
@@ -137,6 +138,7 @@ async function run() {
                 <option v-for="value in bases" :key="value" :value="value">{{ trainBaseLabel(value) }}</option>
               </select>
               <div class="form-hint">{{ t('stylist.face_pass_hint') }}</div>
+              <div v-if="!useLora" class="form-hint" data-testid="source-no-lora">{{ t('source.no_lora_hint') }}</div>
               <label v-if="swapAvailable" class="form-label"><input v-model="faceSwap" type="checkbox" :disabled="locked || submitting" data-testid="source-face-swap" /> {{ t('people.face_swap') }}</label>
             </div>
             <div class="form-hint">{{ t('source.preserve') }}</div>

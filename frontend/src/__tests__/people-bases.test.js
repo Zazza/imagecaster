@@ -62,7 +62,7 @@ describe('peopleForStyle: SDXL and Flux.2', () => {
     ['Flux.2 style, no Flux.2 people', fluxPreset, [Z, LEGACY, M, X1]],
     ['Flux.2 style, only people without base', fluxPreset, [LEGACY]],
     ['SDXL style, nobody', sdxlPreset, []],
-    ['Chroma style', chromaPreset, ALL],
+    ['Chroma style, nobody with a face', chromaPreset, ALL],
   ])('%s → empty', (_, preset, people) => {
     expect(peopleForStyle(catalog, preset, {}, people)).toEqual([])
   })
@@ -75,7 +75,7 @@ describe('peopleState: SDXL and Flux.2', () => {
     ['SDXL style without SDXL people', sdxlPreset, {}, [Z, M, K], 'no_people_base'],
     ['Flux.2 style without Flux.2 people', fluxPreset, {}, [Z, LEGACY, X1], 'no_people_base'],
     ['Z-Image overridden to SDXL, SDXL people', zPreset, { model_name: 'juggernautXL_ragnarokBy.safetensors' }, [X1], 'ok'],
-    ['Chroma style', chromaPreset, {}, ALL, 'wrong_model'],
+    ['Chroma style, nobody with a face', chromaPreset, {}, ALL, 'no_people_base'],
   ])('%s → %s', (_, preset, overrides, people, want) => {
     expect(peopleState(catalog, 'preset', preset, overrides, people)).toBe(want)
   })

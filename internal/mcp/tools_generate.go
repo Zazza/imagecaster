@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Zazza/imagecaster/internal/generation"
+	"github.com/Zazza/imagecaster/internal/people"
 	"github.com/Zazza/imagecaster/internal/serverclient"
 )
 
@@ -58,16 +59,16 @@ func registerGenerateTools(s *Server) {
 					}
 					useLora := overrides.Person.Lora == nil || *overrides.Person.Lora
 					ov, err := resolvePerson(list, overrides.Person.Name, []string{model}, overrides.Person.FaceSwap, useLora)
-					if err != nil && modelBaseOf(model) == "" && slices.ContainsFunc(list, func(p serverclient.Person) bool { return p.Name == overrides.Person.Name }) {
-						ov, err = &generation.PersonOverride{Name: overrides.Person.Name, FaceSwap: overrides.Person.FaceSwap}, nil
-						if !useLora {
-							ov.Lora = generation.LoraOff()
+					if err != nil && modelBaseOf(model) == "" && overrides.Person.FaceSwap && slices.ContainsFunc(list, func(p serverclient.Person) bool { return p.Name == overrides.Person.Name }) {
+						key, _ := personKeyFor(list, overrides.Person.Name)
+						if face := people.IdentityName(list, key); face != "" {
+							ov, err = &generation.PersonOverride{Name: face, FaceSwap: true, FaceSwapName: face, Lora: generation.LoraOff()}, nil
 						}
 					}
 					if err != nil {
 						return "", err
 					}
-					overrides.Person = &generation.PersonOverride{Name: ov.Name, FaceSwap: ov.FaceSwap, Lora: ov.Lora}
+					overrides.Person = &generation.PersonOverride{Name: ov.Name, FaceSwap: ov.FaceSwap, FaceSwapName: ov.FaceSwapName, Lora: ov.Lora}
 				}
 				extraPrompt, extraNeg := "", ""
 				description := argString(args, "description")

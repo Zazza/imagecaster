@@ -33,9 +33,9 @@ const PRESETS = [
 ]
 const Z_MOSS = { id: 12, name: 'ZM', steps: [{ preset_id: 1, denoising_strength: 0 }, { preset_id: 2, denoising_strength: 0.4 }] }
 
-const NAT_Z = { name: 'natasha_curated', trigger: 'nat_woman', gender: 'woman', base: 'Z-Image', lora: 'natasha_curated', steps: 2000, display_name: 'Наташа' }
-const NAT_MOSS = { name: 'natasha_curated_moss', trigger: 'nat_woman', gender: 'woman', base: 'Moss-Image', lora: 'natasha_curated_moss', steps: 2000, display_name: 'наташа' }
-const NAT_F1 = { name: 'natasha_curated_flux1', trigger: 'nat_woman', gender: 'woman', base: 'Flux.1', lora: 'natasha_curated_flux1', steps: 1500, display_name: 'Наташа', identity: true }
+const MAR_Z = { name: 'marina_test', trigger: 'mar_woman', gender: 'woman', base: 'Z-Image', lora: 'marina_test', steps: 2000, display_name: 'Марина' }
+const MAR_MOSS = { name: 'marina_test_moss', trigger: 'mar_woman', gender: 'woman', base: 'Moss-Image', lora: 'marina_test_moss', steps: 2000, display_name: 'марина' }
+const MAR_F1 = { name: 'marina_test_flux1', trigger: 'mar_woman', gender: 'woman', base: 'Flux.1', lora: 'marina_test_flux1', steps: 1500, display_name: 'Марина', identity: true }
 
 async function usePeople(list) {
   ListPeople.mockImplementation(() => Promise.resolve(list.map(p => ({ ...p }))))
@@ -49,7 +49,7 @@ beforeEach(async () => {
   setLocale('ru')
   GetModelCatalog.mockImplementation(() => Promise.resolve(structuredClone(CATALOG)))
   FaceSwapStatus.mockImplementation(() => Promise.resolve('not_installed'))
-  await usePeople([NAT_Z, NAT_MOSS])
+  await usePeople([MAR_Z, MAR_MOSS])
 })
 
 afterEach(() => {
@@ -57,16 +57,16 @@ afterEach(() => {
 })
 
 describe('Name is case-insensitive: one person', () => {
-  it('peopleGroups: «Наташа» and «наташа» are one group with both LoRAs', () => {
-    const groups = peopleGroups([{ ...NAT_Z }, { ...NAT_MOSS }])
+  it('peopleGroups: «Марина» and «марина» are one group with both LoRAs', () => {
+    const groups = peopleGroups([{ ...MAR_Z }, { ...MAR_MOSS }])
     expect(groups).toHaveLength(1)
-    expect(groups[0].loras.map(p => p.name).sort()).toEqual(['natasha_curated', 'natasha_curated_moss'])
+    expect(groups[0].loras.map(p => p.name).sort()).toEqual(['marina_test', 'marina_test_moss'])
   })
 
   it('pipelineOverride Z-Image→Moss: both LoRAs', () => {
-    const g = peopleGroups([{ ...NAT_Z }, { ...NAT_MOSS }])[0]
+    const g = peopleGroups([{ ...MAR_Z }, { ...MAR_MOSS }])[0]
     const ov = pipelineOverride(CATALOG, ['z-image-turbo-fp8-aio.gguf', 'moss_image_sft_bf16.safetensors'], g, false)
-    expect(ov.loras).toEqual({ 'Z-Image': 'natasha_curated', 'Moss-Image': 'natasha_curated_moss' })
+    expect(ov.loras).toEqual({ 'Z-Image': 'marina_test', 'Moss-Image': 'marina_test_moss' })
   })
 
   describe('Generate «04 Человек»', () => {
@@ -84,8 +84,8 @@ describe('Name is case-insensitive: one person', () => {
       return w
     }
 
-    function natOptions(w) {
-      return w.find(tid('gen-person-select')).findAll('option').filter(o => /наташа/i.test(o.text()))
+    function marOptions(w) {
+      return w.find(tid('gen-person-select')).findAll('option').filter(o => /марина/i.test(o.text()))
     }
 
     async function generate(w) {
@@ -97,25 +97,25 @@ describe('Name is case-insensitive: one person', () => {
 
     it('Moss style: one option, picks the Moss LoRA', async () => {
       const w = await mountGen({ gen_mode: 'preset', gen_preset_id: '2' })
-      const opts = natOptions(w)
+      const opts = marOptions(w)
       expect(opts).toHaveLength(1)
       expect(opts[0].element.disabled).toBe(false)
       await w.find(tid('gen-person-select')).setValue(opts[0].element.value)
       await settle()
       await generate(w)
-      expect(EnqueueTxt2Img.mock.calls[0][0].overrides.person.name).toBe('natasha_curated_moss')
+      expect(EnqueueTxt2Img.mock.calls[0][0].overrides.person.name).toBe('marina_test_moss')
     })
 
     it('pipeline Z-Image→Moss: one option, both LoRAs, nothing missing', async () => {
       const w = await mountGen({ gen_mode: 'compound', gen_compound_preset_id: '12' })
-      const opts = natOptions(w)
+      const opts = marOptions(w)
       expect(opts).toHaveLength(1)
       await w.find(tid('gen-person-select')).setValue(opts[0].element.value)
       await settle()
       expect(w.find(tid('gen-person-missing')).exists()).toBe(false)
       await generate(w)
       expect(EnqueueCompound).toHaveBeenCalledTimes(1)
-      expect(EnqueueCompound.mock.calls[0][0].person.loras).toEqual({ 'Z-Image': 'natasha_curated', 'Moss-Image': 'natasha_curated_moss' })
+      expect(EnqueueCompound.mock.calls[0][0].person.loras).toEqual({ 'Z-Image': 'marina_test', 'Moss-Image': 'marina_test_moss' })
     })
   })
 })
@@ -126,11 +126,11 @@ describe('People page: training with a taken Name', () => {
   beforeEach(() => {
     TrainingStatus.mockImplementation(() => Promise.resolve('ok'))
     ListTrainingJobs.mockImplementation(() => Promise.resolve([]))
-    ListPeople.mockImplementation(() => Promise.resolve([{ ...NAT_Z }]))
+    ListPeople.mockImplementation(() => Promise.resolve([{ ...MAR_Z }]))
     TrainingBases.mockImplementation(() => Promise.resolve(['Z-Image']))
-    PickPeopleFolder.mockImplementation(() => Promise.resolve('/photos/nat'))
+    PickPeopleFolder.mockImplementation(() => Promise.resolve('/photos/mar'))
     TrainPerson.mockImplementation(TAKEN)
-    TrainPersonReplace.mockImplementation(() => Promise.resolve({ id: 't2', name: 'natasha_new', status: 'queued' }))
+    TrainPersonReplace.mockImplementation(() => Promise.resolve({ id: 't2', name: 'marina_new', status: 'queued' }))
   })
 
   async function train(display) {
@@ -138,7 +138,7 @@ describe('People page: training with a taken Name', () => {
     await settle()
     await w.findAll('button').find(b => b.text() === t('people.folder_pick')).trigger('click')
     await settle()
-    await w.find(tid('people-name')).setValue('natasha_new')
+    await w.find(tid('people-name')).setValue('marina_new')
     await w.find(tid('people-display')).setValue(display)
     await w.find(tid('people-gender')).setValue('woman')
     await w.find(tid('people-train')).trigger('click')
@@ -149,7 +149,7 @@ describe('People page: training with a taken Name', () => {
   it('confirm yes → TrainPersonReplace with the same arguments', async () => {
     const confirm = vi.fn(() => true)
     vi.stubGlobal('confirm', confirm)
-    await train('Наташа')
+    await train('Марина')
     expect(TrainPerson).toHaveBeenCalledTimes(1)
     expect(confirm).toHaveBeenCalledTimes(1)
     expect(TrainPersonReplace).toHaveBeenCalledTimes(1)
@@ -159,7 +159,7 @@ describe('People page: training with a taken Name', () => {
   it('confirm no → error shown, no second call', async () => {
     const confirm = vi.fn(() => false)
     vi.stubGlobal('confirm', confirm)
-    const w = await train('Наташа')
+    const w = await train('Марина')
     expect(confirm).toHaveBeenCalledTimes(1)
     expect(TrainPersonReplace).not.toHaveBeenCalled()
     expect(TrainPerson).toHaveBeenCalledTimes(1)
@@ -195,7 +195,7 @@ describe('Stylist: «Снять» sends the person and the chosen model', () => 
     resetStylistPlan()
     useStylistPlan().form.frames = 1
     StylistPresets.mockImplementation(() => Promise.resolve(structuredClone(BASE)))
-    ListPeople.mockImplementation(() => Promise.resolve([{ ...NAT_Z }, { ...NAT_MOSS }, { ...NAT_F1 }]))
+    ListPeople.mockImplementation(() => Promise.resolve([{ ...MAR_Z }, { ...MAR_MOSS }, { ...MAR_F1 }]))
     FaceSwapStatus.mockImplementation(() => Promise.resolve('ok'))
     StylistAppearance.mockImplementation(() => Promise.resolve(''))
     StylistPlan.mockImplementation(() => Promise.resolve({ series: SERIES(), warnings: [], used_llm: true }))
@@ -212,7 +212,7 @@ describe('Stylist: «Снять» sends the person and the chosen model', () => 
     const w = mount(StylistPage)
     await settle()
     const persons = w.findAll(`${tid('stylist-person')} option`)
-    expect(persons.filter(o => /наташа/i.test(o.text()))).toHaveLength(1)
+    expect(persons.filter(o => /марина/i.test(o.text()))).toHaveLength(1)
     const target = w.find(tid('stylist-target')).findAll('option').filter(o => o.text().includes(label))
     expect(target.length).toBeGreaterThanOrEqual(1)
     await w.find(tid('stylist-target')).setValue(target[0].element.value)
@@ -223,7 +223,7 @@ describe('Stylist: «Снять» sends the person and the chosen model', () => 
     await settle()
     expect(StylistShoot).toHaveBeenCalledTimes(1)
     const req = StylistShoot.mock.calls[0][0]
-    expect(req.person).toBe('Наташа')
+    expect(req.person).toBe('Марина')
     expect(req.base).toBe(targetId.slice(5))
     expect(req.no_lora).toBeUndefined()
   })
@@ -246,7 +246,7 @@ describe('Stylist: «Снять» sends the person and the chosen model', () => 
     await settle()
     expect(StylistShoot).toHaveBeenCalledTimes(1)
     const req = StylistShoot.mock.calls[0][0]
-    expect(req.person).toBe('Наташа')
+    expect(req.person).toBe('Марина')
     expect(req.base).toBe('SDXL')
     expect(req.no_lora).toBe(true)
   })

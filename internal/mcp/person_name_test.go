@@ -17,11 +17,11 @@ func pnPerson(lora, base, display string, identity bool) serverclient.Person {
 	return serverclient.Person{Name: lora, Lora: lora, Base: base, DisplayName: display, Gender: "woman", Identity: identity, Steps: 2000, CreatedAt: shootTime()}
 }
 
-func pnNatasha(zID, fluxID bool) []serverclient.Person {
+func pnMarina(zID, fluxID bool) []serverclient.Person {
 	return []serverclient.Person{
-		pnPerson("natasha_curated", "Z-Image", "Наташа", zID),
-		pnPerson("natasha_curated_moss", "Moss-Image", "Наташа", false),
-		pnPerson("natasha_curated_flux1", "Flux.1", "Наташа", fluxID),
+		pnPerson("marina_test", "Z-Image", "Марина", zID),
+		pnPerson("marina_test_moss", "Moss-Image", "Марина", false),
+		pnPerson("marina_test_flux1", "Flux.1", "Марина", fluxID),
 		pnPerson("ivan_x", "SDXL", "", false),
 	}
 }
@@ -90,21 +90,21 @@ func TestResolvePersonByName(t *testing.T) {
 		swap     bool
 		swapName string
 	}{
-		{"style model z-image", "Наташа", pnModels("Z-Image"), false, false, false, nil, map[string]string{"Z-Image": "natasha_curated"}, false, ""},
-		{"style model flux.1", "Наташа", pnModels("Flux.1"), false, false, false, nil, map[string]string{"Flux.1": "natasha_curated_flux1"}, false, ""},
-		{"pipeline z sdxl flux", "Наташа", pnModels("Z-Image", "SDXL", "Flux.1"), false, false, false, nil, map[string]string{"Z-Image": "natasha_curated", "Flux.1": "natasha_curated_flux1"}, false, ""},
-		{"case and spaces of name", "  наташа ", pnModels("Z-Image"), false, false, false, nil, map[string]string{"Z-Image": "natasha_curated"}, false, ""},
+		{"style model z-image", "Марина", pnModels("Z-Image"), false, false, false, nil, map[string]string{"Z-Image": "marina_test"}, false, ""},
+		{"style model flux.1", "Марина", pnModels("Flux.1"), false, false, false, nil, map[string]string{"Flux.1": "marina_test_flux1"}, false, ""},
+		{"pipeline z sdxl flux", "Марина", pnModels("Z-Image", "SDXL", "Flux.1"), false, false, false, nil, map[string]string{"Z-Image": "marina_test", "Flux.1": "marina_test_flux1"}, false, ""},
+		{"case and spaces of name", "  марина ", pnModels("Z-Image"), false, false, false, nil, map[string]string{"Z-Image": "marina_test"}, false, ""},
 		{"lora without name keyed by lora name", "ivan_x", pnModels("SDXL"), false, false, false, nil, map[string]string{"SDXL": "ivan_x"}, false, ""},
-		{"no lora for any step", "Наташа", pnModels("SDXL"), false, false, false, []string{}, nil, false, ""},
-		{"unknown name", "Мария", pnModels("Z-Image"), false, false, false, []string{"Мария", "Наташа", "ivan_x"}, nil, false, ""},
-		{"identity on second lora by step order", "Наташа", pnModels("Z-Image", "SDXL", "Flux.1"), true, false, true, nil, map[string]string{"Z-Image": "natasha_curated", "Flux.1": "natasha_curated_flux1"}, true, "natasha_curated_flux1"},
-		{"identity on both takes first step", "Наташа", pnModels("Flux.1", "Z-Image"), true, true, true, nil, map[string]string{"Z-Image": "natasha_curated", "Flux.1": "natasha_curated_flux1"}, true, "natasha_curated_flux1"},
-		{"no identity no face swap", "Наташа", pnModels("Z-Image", "Flux.1"), true, false, false, nil, map[string]string{"Z-Image": "natasha_curated", "Flux.1": "natasha_curated_flux1"}, false, ""},
-		{"checkbox off", "Наташа", pnModels("Z-Image"), false, true, true, nil, map[string]string{"Z-Image": "natasha_curated"}, false, ""},
+		{"no lora for any step", "Марина", pnModels("SDXL"), false, false, false, []string{}, nil, false, ""},
+		{"unknown name", "Мария", pnModels("Z-Image"), false, false, false, []string{"Мария", "Марина", "ivan_x"}, nil, false, ""},
+		{"identity on second lora by step order", "Марина", pnModels("Z-Image", "SDXL", "Flux.1"), true, false, true, nil, map[string]string{"Z-Image": "marina_test", "Flux.1": "marina_test_flux1"}, true, "marina_test_flux1"},
+		{"identity on both takes first step", "Марина", pnModels("Flux.1", "Z-Image"), true, true, true, nil, map[string]string{"Z-Image": "marina_test", "Flux.1": "marina_test_flux1"}, true, "marina_test_flux1"},
+		{"no identity no face swap", "Марина", pnModels("Z-Image", "Flux.1"), true, false, false, nil, map[string]string{"Z-Image": "marina_test", "Flux.1": "marina_test_flux1"}, false, ""},
+		{"checkbox off", "Марина", pnModels("Z-Image"), false, true, true, nil, map[string]string{"Z-Image": "marina_test"}, false, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ov, err := resolvePerson(pnNatasha(tt.zID, tt.fluxID), tt.person, tt.models, tt.faceSwap, true)
+			ov, err := resolvePerson(pnMarina(tt.zID, tt.fluxID), tt.person, tt.models, tt.faceSwap, true)
 			if tt.wantErr != nil {
 				require.Error(t, err)
 				for _, s := range tt.wantErr {
@@ -138,13 +138,22 @@ func TestResolvePerson_FaceOnlyAndLoraOff(t *testing.T) {
 
 	_, err = resolvePerson(faceOnly, "Женя", pnModels("Moss-Image"), false, false)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "нет LoRA для моделей этой генерации")
-	assert.Contains(t, err.Error(), "face_swap=true")
+	assert.Contains(t, err.Error(), "нечего применять", "the LoRA is switched off by the caller: it is not the LoRA that is missing")
+	assert.Contains(t, err.Error(), "face_swap")
 
-	ov, err = resolvePerson(pnNatasha(true, false), "Наташа", pnModels("Z-Image"), true, false)
+	ov, err = resolvePerson(pnMarina(true, false), "Марина", pnModels("Z-Image"), true, false)
 	require.NoError(t, err)
-	assert.Equal(t, map[string]string{"Z-Image": "natasha_curated"}, ov.Loras)
-	assert.Nil(t, ov.Lora)
+	assert.Empty(t, ov.Loras, "the LoRA switched off must not reach the generation")
+	require.NotNil(t, ov.Lora)
+	assert.False(t, *ov.Lora)
+	assert.True(t, ov.FaceSwap)
+	assert.Equal(t, "marina_test", ov.FaceSwapName)
+
+	ov, err = resolvePerson(pnMarina(true, false), "Марина", pnModels("Z-Image"), false, false)
+	require.NoError(t, err)
+	assert.False(t, ov.FaceSwap)
+	require.NotNil(t, ov.Lora)
+	assert.False(t, *ov.Lora)
 }
 
 func TestStylistShootName_ByBase(t *testing.T) {
@@ -158,13 +167,13 @@ func TestStylistShootName_ByBase(t *testing.T) {
 		wantBase  string
 		wantModel string
 	}{
-		{"several loras without base lists bases", pnNatasha(false, false), "Наташа", nil, []string{"Z-Image", "Moss-Image", "Flux.1"}, "", "", ""},
-		{"base given", pnNatasha(false, false), "Наташа", map[string]any{"base": "Moss-Image"}, nil, "natasha_curated_moss", "Moss-Image", stylist.Models["Moss-Image"].Model},
-		{"base without lora", pnNatasha(false, false), "Наташа", map[string]any{"base": "SDXL"}, []string{"SDXL"}, "", "", ""},
+		{"several loras without base lists bases", pnMarina(false, false), "Марина", nil, []string{"Z-Image", "Moss-Image", "Flux.1"}, "", "", ""},
+		{"base given", pnMarina(false, false), "Марина", map[string]any{"base": "Moss-Image"}, nil, "marina_test_moss", "Moss-Image", stylist.Models["Moss-Image"].Model},
+		{"base without lora", pnMarina(false, false), "Марина", map[string]any{"base": "SDXL"}, []string{"SDXL"}, "", "", ""},
 		{"single lora without base", []serverclient.Person{pnPerson("olga_z", "Z-Image", "Ольга", false)}, "Ольга", nil, nil, "olga_z", "Z-Image", stylist.Models["Z-Image"].Model},
-		{"old lora name", pnNatasha(false, false), "natasha_curated_flux1", nil, nil, "natasha_curated_flux1", "Flux.1", stylist.Models["Flux.1"].Model},
-		{"lora without name", pnNatasha(false, false), "ivan_x", nil, nil, "ivan_x", "SDXL", stylist.Models["SDXL"].Model},
-		{"unknown name lists names", pnNatasha(false, false), "Мария", nil, []string{"Мария", "Наташа", "ivan_x"}, "", "", ""},
+		{"old lora name", pnMarina(false, false), "marina_test_flux1", nil, nil, "marina_test_flux1", "Flux.1", stylist.Models["Flux.1"].Model},
+		{"lora without name", pnMarina(false, false), "ivan_x", nil, nil, "ivan_x", "SDXL", stylist.Models["SDXL"].Model},
+		{"unknown name lists names", pnMarina(false, false), "Мария", nil, []string{"Мария", "Марина", "ivan_x"}, "", "", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -202,16 +211,16 @@ func TestStylistShootName_Pipeline(t *testing.T) {
 		wantSwap bool
 		swapName string
 	}{
-		{"loras on z and flux, identity on flux", false, true, []string{"Z-Image", "SDXL", "Flux.1"}, true, false, true, "natasha_curated_flux1"},
-		{"identity on both, first by step order", true, true, []string{"Z-Image", "SDXL", "Flux.1"}, true, false, true, "natasha_curated"},
+		{"loras on z and flux, identity on flux", false, true, []string{"Z-Image", "SDXL", "Flux.1"}, true, false, true, "marina_test_flux1"},
+		{"identity on both, first by step order", true, true, []string{"Z-Image", "SDXL", "Flux.1"}, true, false, true, "marina_test"},
 		{"no identity, no face swap", false, false, []string{"Z-Image", "SDXL", "Flux.1"}, true, false, false, ""},
 		{"no step with lora", true, true, []string{"SDXL"}, true, true, false, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			env := pnNewEnv(t, pnNatasha(tt.zID, tt.fluxID), true)
+			env := pnNewEnv(t, pnMarina(tt.zID, tt.fluxID), true)
 			id := env.pipeline(t, "Цепочка", tt.bases...)
-			out, err := styExec(env.s, "stylist_shoot", pnArgs("Наташа", map[string]any{"pipeline": float64(id), "face_swap": tt.faceSwap}))
+			out, err := styExec(env.s, "stylist_shoot", pnArgs("Марина", map[string]any{"pipeline": float64(id), "face_swap": tt.faceSwap}))
 			if tt.wantErr {
 				require.Error(t, err, out)
 				n, err := env.store.ActiveCount()
@@ -223,7 +232,7 @@ func TestStylistShootName_Pipeline(t *testing.T) {
 			_, p := sqJob(t, env.store, pnJobIDs(t, out)[0])
 			assert.Equal(t, id, p.Pipeline)
 			assert.Equal(t, "Цепочка", p.PipelineName)
-			assert.Equal(t, map[string]string{"Z-Image": "natasha_curated", "Flux.1": "natasha_curated_flux1"}, p.PersonLoras)
+			assert.Equal(t, map[string]string{"Z-Image": "marina_test", "Flux.1": "marina_test_flux1"}, p.PersonLoras)
 			assert.NotContains(t, p.Prompt, "<lora:")
 			assert.Equal(t, tt.wantSwap, p.FaceSwap)
 			if tt.wantSwap {
@@ -234,14 +243,14 @@ func TestStylistShootName_Pipeline(t *testing.T) {
 }
 
 func TestStylistShootName_PipelineSyncPathRejected(t *testing.T) {
-	env := pnNewEnv(t, pnNatasha(true, true), false)
+	env := pnNewEnv(t, pnMarina(true, true), false)
 	id := env.pipeline(t, "Цепочка", "Z-Image", "Flux.1")
-	_, err := styExec(env.s, "stylist_shoot", pnArgs("Наташа", map[string]any{"pipeline": float64(id)}))
+	_, err := styExec(env.s, "stylist_shoot", pnArgs("Марина", map[string]any{"pipeline": float64(id)}))
 	require.Error(t, err)
 }
 
 func TestStylistPeopleName_GroupsLorasAndPipelines(t *testing.T) {
-	env := pnNewEnv(t, pnNatasha(false, true), true)
+	env := pnNewEnv(t, pnMarina(false, true), true)
 	with := env.pipeline(t, "Z→SDXL→Flux", "Z-Image", "SDXL", "Flux.1")
 	env.pipeline(t, "Только SDXL", "SDXL")
 	m, _ := styCall(t, env.s, "stylist_people", map[string]any{})
@@ -251,10 +260,10 @@ func TestStylistPeopleName_GroupsLorasAndPipelines(t *testing.T) {
 		byName[p["name"].(string)] = p
 	}
 	require.Len(t, byName, 2)
-	require.Contains(t, byName, "Наташа")
+	require.Contains(t, byName, "Марина")
 	require.Contains(t, byName, "ivan_x")
-	nat := byName["Наташа"]
-	loras, ok := nat["loras"].([]any)
+	mar := byName["Марина"]
+	loras, ok := mar["loras"].([]any)
 	require.True(t, ok)
 	got := map[string][2]any{}
 	for _, l := range loras {
@@ -262,11 +271,11 @@ func TestStylistPeopleName_GroupsLorasAndPipelines(t *testing.T) {
 		got[lm["lora"].(string)] = [2]any{lm["base"], lm["face"]}
 	}
 	assert.Equal(t, map[string][2]any{
-		"natasha_curated":       {"Z-Image", false},
-		"natasha_curated_moss":  {"Moss-Image", false},
-		"natasha_curated_flux1": {"Flux.1", true},
+		"marina_test":       {"Z-Image", false},
+		"marina_test_moss":  {"Moss-Image", false},
+		"marina_test_flux1": {"Flux.1", true},
 	}, got)
-	pipes, ok := nat["pipelines"].([]any)
+	pipes, ok := mar["pipelines"].([]any)
 	require.True(t, ok)
 	require.Len(t, pipes, 1)
 	pm := pipes[0].(map[string]any)

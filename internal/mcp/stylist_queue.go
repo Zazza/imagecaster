@@ -152,7 +152,7 @@ func enqueueShoot(q ShootQueue, plan *shootPlan) (string, error) {
 	ids := make([]int64, 0, total)
 	for i, shot := range plan.shots {
 		p := ShootFrameParams{
-			Person: plan.name, Base: plan.person.Base, Model: plan.m.Model, Shot: shot, Prompt: plan.prompts[i],
+			Person: plan.name, Base: plan.base, Model: plan.m.Model, Shot: shot, Prompt: plan.prompts[i],
 			Index: i + 1, Total: total, Seed: plan.frameSeed(i),
 			GarmentBase64: plan.garment, Outfit: plan.outfit, FacePass: plan.refineOn, FaceSwap: plan.faceSwap,
 			Width: plan.w, Height: plan.h,
@@ -184,13 +184,19 @@ func enqueueShoot(q ShootQueue, plan *shootPlan) (string, error) {
 	out := map[string]any{
 		"person": plan.shownName(),
 		"lora":   plan.name,
-		"base":   plan.person.Base,
+		"base":   plan.base,
 		"model":  plan.m.Model,
 		"jobs":   ids,
 		"hint":   shootQueueHint,
 	}
+	if !plan.useLora {
+		out["lora"] = ""
+	}
 	if plan.pipeline > 0 {
 		out["pipeline"], out["loras"] = plan.pipeName, plan.loras
+		if !plan.useLora {
+			out["loras"] = nil
+		}
 		delete(out, "model")
 	}
 	return toJSON(out), nil
@@ -216,8 +222,8 @@ func RunShootFrame(shooter StylistShooter, sessions AppSessions, eng StylistEngi
 
 func runShootFrame(shooter StylistShooter, sessions AppSessions, eng StylistEngine, refiner FaceRefiner, p ShootFrameParams, stopped func() bool) (*ShootFrameResult, error) {
 	m, ok := shootModels[p.Base]
-	if !ok && p.Pipeline == 0 {
-		return nil, fmt.Errorf("модель %q фотосессия не умеет", p.Base)
+	if !ok && p.Pipeline == 0 && p.Preset == 0 {
+		return nil, fmt.Errorf("модель %q без стиля фотосессия не умеет: параметры известны только для моделей из таблицы съёмки", p.Base)
 	}
 	if shooter == nil || sessions == nil {
 		return nil, errors.New("кадр стилиста: нет генерации или сессий")
@@ -260,6 +266,9 @@ func runShootFrame(shooter StylistShooter, sessions AppSessions, eng StylistEngi
 		}
 		if p.PresetName != "" {
 			model = p.PresetName
+		}
+		if p.FaceSwapName != "" {
+			swapName = p.FaceSwapName
 		}
 	}
 	out, err := shootFrameChecked(base, eng, ge, refiner, m, p.Prompt, p.GarmentBase64, p.Outfit, p.Wear, facePass, stopped)

@@ -27,6 +27,11 @@ type SuggestRequest struct {
 	Plan             PlanRequest `json:"plan"`
 	Target           string      `json:"target,omitempty"`
 	GarmentOutfit    string      `json:"garment_outfit,omitempty"`
+	UseLora          *bool       `json:"use_lora,omitempty"`
+}
+
+func (r SuggestRequest) LoraOff() bool {
+	return r.UseLora != nil && !*r.UseLora
 }
 
 type SuggestResult struct {

@@ -86,7 +86,7 @@ describe('peopleState', () => {
     ['no style picked', 'preset', null, {}, PEOPLE, 'no_style'],
     ['flux style', 'preset', fluxPreset, {}, PEOPLE, 'no_people_base'],
     ['sdxl style', 'preset', sdxlPreset, {}, PEOPLE, 'no_people_base'],
-    ['style without model', 'preset', noModelPreset, {}, PEOPLE, 'wrong_model'],
+    ['style without model', 'preset', noModelPreset, {}, PEOPLE, 'no_style_model'],
     ['z-image overridden to sdxl', 'preset', zPreset, { model_name: 'juggernautXL_ragnarokBy.safetensors' }, PEOPLE, 'no_people_base'],
   ])('%s → %s', (_, mode, preset, overrides, people, want) => {
     expect(peopleState(catalog, mode, preset, overrides, people)).toBe(want)
@@ -123,8 +123,7 @@ describe('peopleState: training bases', () => {
     ['moss overridden to z-image, only moss people', 'no_people_base', 'preset', mossPreset, { model_name: 'z-image-turbo-fp8-aio.gguf' }, [MOSS_A]],
     ['flux style, mixed people', 'no_people_base', 'preset', fluxPreset, {}, MIXED],
     ['sdxl style, moss people', 'no_people_base', 'preset', sdxlPreset, {}, [MOSS_A]],
-    ['unknown model, mixed people', 'wrong_model', 'preset', unknownPreset, {}, MIXED],
-    ['style without model, moss people', 'wrong_model', 'preset', noModelPreset, {}, [MOSS_A]],
+    ['unknown model, mixed people without a face', 'no_people_base', 'preset', unknownPreset, {}, MIXED],    ['style without model, moss people', 'no_style_model', 'preset', noModelPreset, {}, [MOSS_A]],
     ['moss style, nobody trained', 'no_people', 'preset', mossPreset, {}, []],
     ['moss style in compound mode', 'not_style', 'compound', mossPreset, {}, MIXED],
     ['custom mode, moss people', 'not_style', 'custom', mossPreset, {}, [MOSS_A]],

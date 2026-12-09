@@ -61,7 +61,7 @@ func registerPeopleTrainTools(s *Server) {
 		InputSchema: props(map[string]any{
 			"folder":       prop("абсолютный путь к папке с фото человека", "string"),
 			"name":         prop("имя LoRA: 2–32 символа, латиница, цифры, _", "string"),
-			"display_name": prop("Имя человека (Наташа, Дима; до 40 символов): по нему человек выбирается на Генерации, в Стилисте и в stylist_shoot; у одного Имени одна LoRA на модель", "string"),
+			"display_name": prop("Имя человека (Анна, Виктор; до 40 символов): по нему человек выбирается на Генерации, в Стилисте и в stylist_shoot; у одного Имени одна LoRA на модель", "string"),
 			"gender":       prop("man | woman | person", "string", map[string]any{"enum": []string{"man", "woman", "person"}}),
 			"base":         prop("модель обучения из bases (people_train_jobs)", "string"),
 			"start":        prop("запустить сразу (по умолчанию true)", "boolean"),

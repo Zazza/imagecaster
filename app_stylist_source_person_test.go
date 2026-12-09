@@ -25,14 +25,14 @@ func TestSourcePersonChoosesPersonalBaseIndependentlyOfPoseEditor(t *testing.T) 
 		name, base, wantBase, wantLora string
 		swap                           bool
 	}{
-		{name: "automatic", wantBase: "Z-Image", wantLora: "natasha_curated"},
-		{name: "manual different base", base: "Flux.1", wantBase: "Flux.1", wantLora: "natasha_curated_flux1", swap: true},
+		{name: "automatic", wantBase: "Z-Image", wantLora: "marina_test"},
+		{name: "manual different base", base: "Flux.1", wantBase: "Flux.1", wantLora: "marina_test_flux1", swap: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := sourceTestRequest(t)
-			req.Person, req.Base, req.FaceSwap = "Наташа", tc.base, tc.swap
+			req.Person, req.Base, req.FaceSwap = "Марина", tc.base, tc.swap
 			var err error
-			req.target, err = resolveSourcePerson(snNatasha(true, true).list, req)
+			req.target, err = resolveSourcePerson(snMarina(true, true).list, req)
 			require.NoError(t, err)
 			q := &spQueue{}
 			_, err = enqueueSourceVariants(newLsStore(), q, sourceTestSession(), false, req)
@@ -64,10 +64,10 @@ func TestSourcePersonRejectsUnusableSelectionsBeforeImport(t *testing.T) {
 		name, person, base string
 		all                []serverclient.Person
 	}{
-		{name: "incompatible manual base", person: "Наташа", base: "SDXL", all: snNatasha(true, true).list},
-		{name: "unknown person", person: "Missing", base: "Z-Image", all: snNatasha(true, true).list},
-		{name: "no personal LoRA", person: "Наташа", base: "Z-Image", all: []serverclient.Person{{Name: "pending", DisplayName: "Наташа", Base: "Z-Image"}}},
-		{name: "unsupported automatic base", person: "Наташа", all: []serverclient.Person{snPerson("old", "SD1.5", "Наташа", false)}},
+		{name: "incompatible manual base", person: "Марина", base: "SDXL", all: snMarina(true, true).list},
+		{name: "unknown person", person: "Missing", base: "Z-Image", all: snMarina(true, true).list},
+		{name: "no personal LoRA", person: "Марина", base: "Z-Image", all: []serverclient.Person{{Name: "pending", DisplayName: "Марина", Base: "Z-Image"}}},
+		{name: "unsupported automatic base", person: "Марина", all: []serverclient.Person{snPerson("old", "SD1.5", "Марина", false)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := sourceTestRequest(t)
@@ -85,8 +85,8 @@ func TestSourcePersonRejectsUnusableSelectionsBeforeImport(t *testing.T) {
 
 func TestSourcePersonSnapshotSurvivesReshootAndLaterEdit(t *testing.T) {
 	req := sourceTestRequest(t)
-	req.Person, req.Base, req.FaceSwap = "Наташа", "Flux.1", true
-	all := snNatasha(true, true).list
+	req.Person, req.Base, req.FaceSwap = "Марина", "Flux.1", true
+	all := snMarina(true, true).list
 	var err error
 	req.target, err = resolveSourcePerson(all, req)
 	require.NoError(t, err)

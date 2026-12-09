@@ -87,18 +87,18 @@ func TestTools_CompoundGenerateFaceSwapStatusXR2(t *testing.T) {
 		sdSkip   string
 		want     any
 	}{
-		{"swap done", true, "Наташа", true, sd.FaceSwapDone, "", generation.FaceSwapDone},
-		{"swap skipped by server", true, "Наташа", true, sd.FaceSwapSkipped, "no_face", generation.FaceSwapSkipped("no_face")},
-		{"person without a face", false, "Наташа", true, sd.FaceSwapDone, "", "skipped:no_identity"},
-		{"face swap off", true, "Наташа", false, sd.FaceSwapDone, "", nil},
-		{"face swap absent", true, "Наташа", nil, sd.FaceSwapDone, "", nil},
+		{"swap done", true, "Марина", true, sd.FaceSwapDone, "", generation.FaceSwapDone},
+		{"swap skipped by server", true, "Марина", true, sd.FaceSwapSkipped, "no_face", generation.FaceSwapSkipped("no_face")},
+		{"person without a face", false, "Марина", true, sd.FaceSwapDone, "", "skipped:no_identity"},
+		{"face swap off", true, "Марина", false, sd.FaceSwapDone, "", nil},
+		{"face swap absent", true, "Марина", nil, sd.FaceSwapDone, "", nil},
 		{"no person", true, nil, true, sd.FaceSwapDone, "", nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			fsd := &xr2SwapSD{pprSD: pprSD{out: base64.StdEncoding.EncodeToString(styPNG(7))}, status: tt.sdStatus, skip: tt.sdSkip}
-			e := xr2NewEnv(t, pnNatasha(false, tt.fluxID), fsd)
+			e := xr2NewEnv(t, pnMarina(false, tt.fluxID), fsd)
 			z := e.preset(t, "z", "Z-Image", "")
 			f := e.preset(t, "f", "Flux.1", "")
 			cp := &preset.CompoundPreset{Name: "Цепочка", Steps: []preset.CompoundPresetStep{
@@ -130,8 +130,8 @@ func TestTools_CompoundGenerateFaceSwapStatusXR2(t *testing.T) {
 func TestStylistPeople_CaseInsensitiveGroupXR2(t *testing.T) {
 	t.Parallel()
 	list := []serverclient.Person{
-		{Name: "nat_z", Lora: "nat_z", Base: "Z-Image", DisplayName: "Наташа", Gender: "woman"},
-		{Name: "nat_m", Lora: "nat_m", Base: "Moss-Image", DisplayName: "наташа", Gender: "woman"},
+		{Name: "mar_z", Lora: "mar_z", Base: "Z-Image", DisplayName: "Марина", Gender: "woman"},
+		{Name: "mar_m", Lora: "mar_m", Base: "Moss-Image", DisplayName: "марина", Gender: "woman"},
 	}
 	env := shootNewEnv(t, &fakePeople{people: list}, &fakeShooter{}, nil)
 	m, out := styCall(t, env.s, "stylist_people", map[string]any{})

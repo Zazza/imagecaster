@@ -3709,6 +3709,7 @@ export namespace stylist {
 	    plan: PlanRequest;
 	    target?: string;
 	    garment_outfit?: string;
+	    use_lora?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new SuggestRequest(source);
@@ -3720,6 +3721,7 @@ export namespace stylist {
 	        this.plan = this.convertValues(source["plan"], PlanRequest);
 	        this.target = source["target"];
 	        this.garment_outfit = source["garment_outfit"];
+	        this.use_lora = source["use_lora"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

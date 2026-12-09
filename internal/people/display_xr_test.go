@@ -12,16 +12,16 @@ import (
 
 func caseMixedPeople() []serverclient.Person {
 	return []serverclient.Person{
-		{Name: "natasha_curated", Lora: "natasha_curated", DisplayName: "Наташа", Base: "Z-Image", Identity: false},
-		{Name: "natasha_curated_moss", Lora: "natasha_curated_moss", DisplayName: "наташа", Base: "Moss-Image", Identity: true},
+		{Name: "marina_test", Lora: "marina_test", DisplayName: "Марина", Base: "Z-Image", Identity: false},
+		{Name: "marina_test_moss", Lora: "marina_test_moss", DisplayName: "марина", Base: "Moss-Image", Identity: true},
 		{Name: "olga_sdxl", Lora: "olga_sdxl", DisplayName: "Ольга", Base: "SDXL"},
 	}
 }
 
 func TestLorasByBase_CaseInsensitiveXR(t *testing.T) {
 	t.Parallel()
-	want := map[string]string{"Z-Image": "natasha_curated", "Moss-Image": "natasha_curated_moss"}
-	for _, key := range []string{"Наташа", "наташа", "НАТАША"} {
+	want := map[string]string{"Z-Image": "marina_test", "Moss-Image": "marina_test_moss"}
+	for _, key := range []string{"Марина", "марина", "МАРИНА"} {
 		t.Run(key, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, want, LorasByBase(caseMixedPeople(), key))
@@ -31,11 +31,11 @@ func TestLorasByBase_CaseInsensitiveXR(t *testing.T) {
 
 func TestFaceSwapName_CaseInsensitiveXR(t *testing.T) {
 	t.Parallel()
-	assert.Equal(t, "natasha_curated_moss", FaceSwapName(caseMixedPeople(), "Наташа", []string{"Z-Image", "Moss-Image"}))
-	assert.Equal(t, "natasha_curated_moss", FaceSwapName(caseMixedPeople(), "наташа", []string{"Moss-Image"}))
-	assert.Equal(t, "natasha_curated_moss", FaceSwapName(caseMixedPeople(), "Наташа", []string{"Z-Image"}))
+	assert.Equal(t, "marina_test_moss", FaceSwapName(caseMixedPeople(), "Марина", []string{"Z-Image", "Moss-Image"}))
+	assert.Equal(t, "marina_test_moss", FaceSwapName(caseMixedPeople(), "марина", []string{"Moss-Image"}))
+	assert.Equal(t, "marina_test_moss", FaceSwapName(caseMixedPeople(), "Марина", []string{"Z-Image"}))
 	assert.Equal(t, "", FaceSwapName(caseMixedPeople(), "Ольга", []string{"SDXL"}))
-	assert.Equal(t, "natasha_curated_moss", IdentityName(caseMixedPeople(), "НАТАША"))
+	assert.Equal(t, "marina_test_moss", IdentityName(caseMixedPeople(), "МАРИНА"))
 	assert.Equal(t, "", IdentityName(caseMixedPeople(), "Ольга"))
 }
 
@@ -87,16 +87,16 @@ func TestTrainReplace_DisplayReplaceXR(t *testing.T) {
 
 			var err error
 			if tt.replace {
-				_, err = s.TrainReplace(context.Background(), dir, "natasha", "Наташа", "woman", "Z-Image", false)
+				_, err = s.TrainReplace(context.Background(), dir, "marina", "Марина", "woman", "Z-Image", false)
 			} else {
-				_, err = s.Train(context.Background(), dir, "natasha", "Наташа", "woman", "Z-Image", false)
+				_, err = s.Train(context.Background(), dir, "marina", "Марина", "woman", "Z-Image", false)
 			}
 
 			require.NoError(t, err)
 			require.Len(t, api.submits, 1)
 			assert.Equal(t, tt.replace, api.submits[0].DisplayReplace)
-			assert.Equal(t, "Наташа", api.submits[0].DisplayName)
-			assert.Equal(t, "natasha", api.submits[0].Name)
+			assert.Equal(t, "Марина", api.submits[0].DisplayName)
+			assert.Equal(t, "marina", api.submits[0].Name)
 		})
 	}
 }

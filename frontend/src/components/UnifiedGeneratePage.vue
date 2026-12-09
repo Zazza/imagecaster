@@ -18,6 +18,9 @@ const shared = reactive({
   selectedPresetId: null,
   selectedCompoundPresetId: null,
   genMode: 'preset',
+  person: '',
+  personLora: true,
+  faceSwap: false,
 })
 
 provide('sharedGenState', shared)
@@ -58,6 +61,11 @@ onMounted(async () => {
     if (s.gen_mode) shared.genMode = s.gen_mode
     if (s.gen_description) shared.description = s.gen_description
     if (s.gen_negative) shared.negative = s.gen_negative
+    if (s.gen_person) {
+      shared.person = s.gen_person
+      shared.personLora = s.gen_person_lora !== 'false'
+      shared.faceSwap = s.gen_face_swap === 'true'
+    }
   } catch (e) {
     console.warn('UnifiedGeneratePage.onMounted:', e)
   }
@@ -71,6 +79,9 @@ onUnmounted(() => {
     gen_mode: shared.genMode,
     gen_description: shared.description || '',
     gen_negative: shared.negative || '',
+    gen_person: shared.person || '',
+    gen_person_lora: String(!!shared.personLora),
+    gen_face_swap: String(!!shared.faceSwap),
   }).catch(e => console.warn('UnifiedGeneratePage.onUnmounted:', e))
 })
 </script>

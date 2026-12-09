@@ -8,6 +8,7 @@ export function useGenStatePersistence({
   selectedTypeId, selectedPresetId, selectedCompoundPresetId, genMode, description, negative,
   extraPrompt, extraNegativePrompt, customSteps, selectedResolutionId, selectedHiresProfileId, genCount,
   presets, compoundPresets, genTypes, descs,
+  selectedPerson, usePersonLora, faceSwapOn, restorePerson,
 }) {
   const shared = inject('sharedGenState', null)
 
@@ -33,6 +34,9 @@ export function useGenStatePersistence({
       gen_resolution_id: String(selectedResolutionId.value || ''),
       gen_hires_profile_id: String(selectedHiresProfileId.value || ''),
       gen_count: String(genCount.value || 1),
+      gen_person: selectedPerson.value || '',
+      gen_person_lora: String(!!usePersonLora.value),
+      gen_face_swap: String(!!faceSwapOn.value),
     }).catch(e => console.warn('GeneratePage.saveGenState:', e))
   }
 
@@ -74,6 +78,7 @@ export function useGenStatePersistence({
     }
     if (s.gen_hires_profile_id) selectedHiresProfileId.value = Number(s.gen_hires_profile_id)
     if (s.gen_count) genCount.value = Math.max(1, Math.min(100, Number(s.gen_count) || 1))
+    if (s.gen_person) restorePerson(s.gen_person, s.gen_person_lora !== 'false', s.gen_face_swap === 'true')
     return resolutionLoaded
   }
 
@@ -89,6 +94,7 @@ export function useGenStatePersistence({
       resolutionLoaded = true
     }
     if (shared.selectedHiresProfileId !== undefined) selectedHiresProfileId.value = shared.selectedHiresProfileId
+    if (shared.person) restorePerson(shared.person, shared.personLora !== false, shared.faceSwap === true)
     return resolutionLoaded
   }
 
@@ -121,6 +127,9 @@ export function useGenStatePersistence({
     shared.negative = negative.value
     shared.selectedResolutionId = selectedResolutionId.value
     shared.selectedHiresProfileId = selectedHiresProfileId.value
+    shared.person = selectedPerson.value
+    shared.personLora = !!usePersonLora.value
+    shared.faceSwap = !!faceSwapOn.value
   }
 
   return { saveGenState, restoreGenState, persistGenState }

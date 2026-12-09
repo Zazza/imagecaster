@@ -18,8 +18,8 @@ func TestSubmitTraining_DisplayReplaceXR(t *testing.T) {
 		wantDisplay []string
 		wantReplace []string
 	}{
-		{"name with replace", "Наташа", true, []string{"Наташа"}, []string{"1"}},
-		{"name without replace", "Наташа", false, []string{"Наташа"}, nil},
+		{"name with replace", "Марина", true, []string{"Марина"}, []string{"1"}},
+		{"name without replace", "Марина", false, []string{"Марина"}, nil},
 		{"replace without name", "", true, nil, nil},
 		{"neither", "", false, nil, nil},
 	}

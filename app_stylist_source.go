@@ -20,6 +20,7 @@ type StylistSourceShootRequest struct {
 	target       *shootTarget
 	Person       string                       `json:"person,omitempty"`
 	Base         string                       `json:"base,omitempty"`
+	NoLora       bool                         `json:"no_lora,omitempty"`
 	FaceSwap     bool                         `json:"face_swap,omitempty"`
 	ImageBase64  string                       `json:"image_base64"`
 	Instructions []string                     `json:"instructions"`
@@ -171,11 +172,20 @@ func resolveSourcePerson(all []serverclient.Person, req StylistSourceShootReques
 			withLora = append(withLora, b)
 		}
 	}
-	if base == "" && len(withLora) > 0 {
-		base = withLora[0]
-	}
 	if base != "" && !slices.Contains(mine, base) {
 		return nil, fmt.Errorf("«%s»: нет LoRA для %s", key, base)
+	}
+	if req.NoLora {
+		if base == "" && len(mine) > 0 {
+			base = mine[0]
+		}
+		if people.IdentityName(all, key) == "" {
+			return nil, errors.New("нет подходящей LoRA человека для уточнения лица")
+		}
+		return resolveShootTarget(all, nil, StylistShootRequest{Person: req.Person, Base: base, FaceSwap: req.FaceSwap, NoLora: true})
+	}
+	if base == "" && len(withLora) > 0 {
+		base = withLora[0]
 	}
 	if base != "" && slices.Contains(withLora, base) {
 		return resolveShootTarget(all, nil, StylistShootRequest{Person: req.Person, Base: base, FaceSwap: req.FaceSwap})

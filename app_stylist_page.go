@@ -61,6 +61,12 @@ type stylistPresetLookup interface {
 	PresetModel(id int64) (string, string, error)
 }
 
+type stylistPresetPrompt interface {
+	PresetPrompt(id int64) (string, error)
+}
+
+const unknownPresetBase = "custom"
+
 type shootTarget struct {
 	preset       int64
 	presetName   string
@@ -73,6 +79,7 @@ type shootTarget struct {
 	loras        map[string]string
 	faceSwapName string
 	promptBase   string
+	stylePrompt  string
 	noLora       bool
 }
 
@@ -136,7 +143,7 @@ func resolveShootTarget(all []serverclient.Person, pipes stylistPipelines, req S
 		}
 		m, ok := stylist.Models[base]
 		if !ok {
-			return nil, fmt.Errorf("модель %s — съёмка умеет только Z-Image, Moss-Image, SDXL, Flux.2 и Flux.1", base)
+			return nil, fmt.Errorf("модель %s без стиля — съёмка умеет только Z-Image, Moss-Image, SDXL, Flux.2 и Flux.1; выберите стиль на этой модели", base)
 		}
 		t := &shootTarget{person: pickShootPerson(mine, key, all), base: base, model: m.Model, promptBase: base, noLora: true}
 		if req.FaceSwap {
@@ -214,11 +221,16 @@ func presetShootTarget(all, mine []serverclient.Person, key string, pipes stylis
 		return nil, fmt.Errorf("пресет: %w", err)
 	}
 	b := generation.ModelBase(model)
-	if _, ok := stylist.Models[b]; !ok {
-		return nil, fmt.Errorf("пресет «%s» на %s — съёмка умеет только Z-Image, Moss-Image, SDXL, Flux.2 и Flux.1", title, b)
-	}
 	if req.NoLora {
+		if b == "" {
+			b = unknownPresetBase
+		}
 		t := &shootTarget{person: pickShootPerson(mine, key, all), base: b, model: model, preset: req.Preset, presetName: title, promptBase: b, noLora: true}
+		if pp, ok := pipes.(stylistPresetPrompt); ok {
+			if t.stylePrompt, err = pp.PresetPrompt(req.Preset); err != nil {
+				return nil, fmt.Errorf("пресет: %w", err)
+			}
+		}
 		if req.FaceSwap {
 			t.faceSwapName = people.IdentityName(all, key)
 			if t.faceSwapName == "" {
@@ -226,6 +238,9 @@ func presetShootTarget(all, mine []serverclient.Person, key string, pipes stylis
 			}
 		}
 		return t, nil
+	}
+	if _, ok := stylist.Models[b]; !ok {
+		return nil, fmt.Errorf("пресет «%s» на %s — съёмка умеет только Z-Image, Moss-Image, SDXL, Flux.2 и Flux.1", title, b)
 	}
 	var picked *serverclient.Person
 	for i := range mine {
@@ -570,7 +585,11 @@ func stylistShoot(ctx context.Context, peopleSvc stylistPeople, pipes stylistPip
 	if appearance == "" {
 		appearance = defaultStylistAppearance(target.person.Gender)
 	}
-	if stylist.Prose(target.promptBase) {
+	prose := stylist.Prose(target.promptBase)
+	if target.noLora && target.preset > 0 && target.stylePrompt != "" {
+		prose = stylist.StylePromptIsProse(target.stylePrompt)
+	}
+	if prose || stylist.Prose(target.promptBase) {
 		appearance = stylist.WithSubject(appearance, target.person.Gender)
 	}
 	garmentOutfit := strings.TrimSpace(req.GarmentOutfit)
@@ -614,9 +633,13 @@ func stylistShoot(ctx context.Context, peopleSvc stylistPeople, pipes stylistPip
 		}
 		for _, sh := range s.Shots {
 			sh.Wear = clipRunes(strings.TrimSpace(sh.Wear), stylistWearMax)
+			framePrompt := compose(target.promptBase, promptLora, appearance, s, sh)
+			if target.preset > 0 && target.stylePrompt != "" {
+				framePrompt = stylist.StyledFramePromptFor(target.promptBase, target.stylePrompt, promptLora, appearance, s, sh)
+			}
 			p := mcp.ShootFrameParams{
 				Person: target.person.Name, Base: target.base, Model: target.model, Shot: sh.Pose,
-				Prompt: compose(target.promptBase, promptLora, appearance, s, sh),
+				Prompt: framePrompt,
 				Index:  i + 1, Total: total,
 				GarmentBase64: garment, Outfit: outfit, Wear: sh.Wear,
 				FaceSwap: target.faceSwapName != "",
@@ -826,4 +849,15 @@ func (p appPipelines) PresetModel(id int64) (string, string, error) {
 		return "", "", err
 	}
 	return pr.Name, pr.ModelName, nil
+}
+
+func (p appPipelines) PresetPrompt(id int64) (string, error) {
+	if p.db == nil {
+		return "", errors.New("база пресетов недоступна")
+	}
+	pr, err := p.db.Get(id)
+	if err != nil {
+		return "", err
+	}
+	return pr.Prompt, nil
 }

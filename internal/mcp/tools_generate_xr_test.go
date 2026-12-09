@@ -21,33 +21,26 @@ func xrUnknownBasePreset(t *testing.T, e *pprEnv) *preset.Preset {
 func TestTools_GeneratePersonUnknownBaseXR(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name     string
-		person   string
-		wantLora map[string]string
-		wantErr  bool
+		name   string
+		person string
 	}{
-		{"exact lora name keeps old behaviour", "natasha_curated_moss", map[string]string{"natasha_curated_moss": "1"}, false},
-		{"lora without display name", "ivan_x", map[string]string{"ivan_x": "1"}, false},
-		{"display name needs a known base", "Наташа", nil, true},
+		{"exact lora name is refused like the display name", "marina_test_moss"},
+		{"lora without display name", "ivan_x"},
+		{"display name needs a known base", "Марина"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			e := pprNewEnv(t, pnNatasha(false, false))
+			e := pprNewEnv(t, pnMarina(false, false))
 			p := xrUnknownBasePreset(t, e)
 			args := map[string]any{"preset_id": float64(p.ID), "seed": float64(3), "overrides": map[string]any{"person": map[string]any{"name": tt.person}}}
 
 			out, err := styExec(e.srv, "generate", args)
 
-			if tt.wantErr {
-				require.Error(t, err, out)
-				assert.Zero(t, e.sd.calls())
-				return
-			}
-			require.NoError(t, err, out)
-			reqs := e.sd.txtReqs()
-			require.Len(t, reqs, 1)
-			assert.Equal(t, tt.wantLora, pprLoras(reqs[0].Prompt), reqs[0].Prompt)
+			require.Error(t, err, out, "a LoRA must not reach a model the catalog does not know")
+			assert.Contains(t, err.Error(), "нет LoRA для моделей этой генерации")
+			assert.Zero(t, e.sd.calls())
+			assert.Empty(t, e.sd.persons)
 		})
 	}
 }

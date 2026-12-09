@@ -103,7 +103,8 @@ const canSubmitEdit = computed(() => canEdit.value && editEditor.ready.value && 
 
 const { presets, presetTypes, compoundPresets, loadPresets } = usePresets()
 const modelCatalog = ref(null)
-const persons = computed(() => stylistPeople(people.value))
+const faceSwapOff = computed(() => faceSwapStatus.value !== '' && faceSwapStatus.value !== 'ok')
+const persons = computed(() => stylistPeople(people.value, faceSwapOff.value))
 const groups = computed(() => peopleGroups(persons.value))
 const group = computed(() => groups.value.find(g => g.key === form.person) || null)
 const stepModels = (c) => (c?.steps || []).map(s => presets.value.find(p => p.id === s.preset_id)?.model_name || '')
@@ -113,14 +114,16 @@ const targetsByKind = computed(() => {
   const out = { base: [], preset: [], pipe: [] }
   if (!group.value) return out
   const loraBases = groupBases(group.value).filter(b => groupLoraForBase(group.value, b))
-  const bases = form.useLora && loraBases.length ? loraBases : TRAIN_BASES.slice()
+  const withLora = form.useLora && loraBases.length > 0
+  const bases = withLora ? loraBases : TRAIN_BASES.slice()
   out.base = bases.map(b => ({ id: 'base:' + b, label: trainBaseLabel(b) }))
   if (Array.isArray(modelCatalog.value?.sd_models)) {
+    const fits = (base) => (withLora ? bases.includes(base) : true)
     for (const p of presets.value) {
-      if (!isEffectType(p.preset_type) && bases.includes(presetBase(p))) out.preset.push({ id: 'preset:' + p.id, label: p.name, typeId: p.type_id || null })
+      if (!isEffectType(p.preset_type) && fits(presetBase(p))) out.preset.push({ id: 'preset:' + p.id, label: p.name, typeId: p.type_id || null })
     }
     for (const c of compoundPresets.value) {
-      if (!(form.useLora && loraBases.length) || pipelinePerson(modelCatalog.value, stepModels(c), group.value).available) out.pipe.push({ id: 'pipe:' + c.id, label: c.name })
+      if (!withLora || pipelinePerson(modelCatalog.value, stepModels(c), group.value).available) out.pipe.push({ id: 'pipe:' + c.id, label: c.name })
     }
   }
   return out
@@ -738,7 +741,7 @@ onUnmounted(() => {
         </div>
         <p v-if="sourceSubmitting" class="form-hint" role="status">{{ t('source.submitting') }}</p>
         <label v-if="!sourceMode && form.planningMode !== 'manual'" class="form-label collection-toggle"><input type="checkbox" :checked="collectionEnabled" @change="onCollectionEnabled" :disabled="collectionBusy || collectionPreparing" data-testid="collection-enabled" /> {{ t('collection.enabled') }}</label>
-        <SourceVariantsPanel v-show="sourceMode" :face-swap-on="faceSwapOn" :locked="shooting || frames.some(f => ['pending', 'running'].includes(f.status))" @source="sourcePhoto = $event" @busy="sourceBusy = $event" @queued="sourceQueued" />
+        <SourceVariantsPanel v-show="sourceMode" :face-swap-on="faceSwapOn" :use-lora="form.useLora" :locked="shooting || frames.some(f => ['pending', 'running'].includes(f.status))" @source="sourcePhoto = $event" @busy="sourceBusy = $event" @queued="sourceQueued" />
         <div v-show="!sourceMode" class="gen-sections">
         <div v-if="collectionActive" class="collection-settings-notice" role="status" data-testid="collection-settings-locked">
           <p class="form-hint">{{ t(collectionPreparing ? 'collection.settings_planning' : 'collection.settings_locked') }}</p>
@@ -779,7 +782,8 @@ onUnmounted(() => {
                   {{ t('people.use_lora') }}
                 </label>
                 <div v-if="canUseLora && !form.useLora" class="form-hint" data-testid="stylist-use-lora-off">{{ t('people.use_lora_off_hint') }}</div>
-                <div v-else-if="form.useLora && !targetHasLora && targets.length" class="form-hint" data-testid="stylist-no-lora-for-target">{{ t('people.no_lora_for_target') }}</div>
+                <div v-else-if="form.useLora && !targetHasLora && targets.length && swapAvailable && form.faceSwap" class="form-hint" data-testid="stylist-no-lora-for-target">{{ t('people.no_lora_for_target') }}</div>
+                <div v-else-if="form.useLora && !targetHasLora && targets.length" class="form-hint" data-testid="stylist-no-lora-for-target">{{ t('people.not_applied_hint') }}</div>
                 <label v-if="person && swapAvailable" class="stylist-face-toggle">
                   <input type="checkbox" v-model="form.faceSwap" data-testid="stylist-face-swap-toggle" />
                   {{ t('people.face_swap') }}

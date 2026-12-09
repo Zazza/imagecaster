@@ -70,7 +70,7 @@ func (e *pprSwapEng) FaceSwap(imgB64, person string) (string, string) {
 
 func pprFrameParams() ShootFrameParams {
 	return ShootFrameParams{
-		Person:        "Наташа",
+		Person:        "Марина",
 		Shot:          "front full body",
 		Prompt:        "slim woman, front full body, red coat, pier",
 		Index:         1,
@@ -81,8 +81,8 @@ func pprFrameParams() ShootFrameParams {
 		FaceSwap:      true,
 		Pipeline:      42,
 		PipelineName:  "Z→SDXL→Flux",
-		PersonLoras:   map[string]string{"Z-Image": "natasha_curated", "Flux.1": "natasha_curated_flux1"},
-		FaceSwapName:  "natasha_curated_flux1",
+		PersonLoras:   map[string]string{"Z-Image": "marina_test", "Flux.1": "marina_test_flux1"},
+		FaceSwapName:  "marina_test_flux1",
 	}
 }
 
@@ -116,7 +116,7 @@ func TestRunShootFrame_PipelineTryOnThenSwap(t *testing.T) {
 
 	require.Len(t, eng.inputs, 1)
 	assert.Equal(t, eng.tryOnResults()[0], eng.inputs[0])
-	assert.Equal(t, []string{"natasha_curated_flux1"}, eng.persons)
+	assert.Equal(t, []string{"marina_test_flux1"}, eng.persons)
 	assert.Equal(t, generation.FaceSwapDone, res.FaceSwap)
 
 	assert.Empty(t, refiner.refineCalls())
@@ -224,17 +224,17 @@ func TestTools_GeneratePersonByName(t *testing.T) {
 		wantLora map[string]string
 		wantErr  bool
 	}{
-		{"name on z-image style", "Z-Image", "Наташа", map[string]string{"natasha_curated": "1"}, false},
-		{"name on flux.1 style", "Flux.1", "Наташа", map[string]string{"natasha_curated_flux1": "1"}, false},
-		{"name case and spaces", "Moss-Image", " наташа ", map[string]string{"natasha_curated_moss": "1"}, false},
-		{"old lora name", "Z-Image", "natasha_curated", map[string]string{"natasha_curated": "1"}, false},
-		{"no lora for base", "SDXL", "Наташа", nil, true},
+		{"name on z-image style", "Z-Image", "Марина", map[string]string{"marina_test": "1"}, false},
+		{"name on flux.1 style", "Flux.1", "Марина", map[string]string{"marina_test_flux1": "1"}, false},
+		{"name case and spaces", "Moss-Image", " марина ", map[string]string{"marina_test_moss": "1"}, false},
+		{"old lora name", "Z-Image", "marina_test", map[string]string{"marina_test": "1"}, false},
+		{"no lora for base", "SDXL", "Марина", nil, true},
 		{"unknown name", "Z-Image", "Мария", nil, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			e := pprNewEnv(t, pnNatasha(false, false))
+			e := pprNewEnv(t, pnMarina(false, false))
 			p := e.preset(t, "style "+tt.base, tt.base, "")
 			args := map[string]any{"preset_id": float64(p.ID), "seed": float64(3), "overrides": map[string]any{"person": map[string]any{"name": tt.person}}}
 
@@ -263,14 +263,14 @@ func TestTools_CompoundGeneratePerson(t *testing.T) {
 		wantSwaps []string
 		wantOrder []string
 	}{
-		{"face swap after last step", true, true, []string{"natasha_curated_flux1"}, []string{"step", "step", "step", "swap"}},
+		{"face swap after last step", true, true, []string{"marina_test_flux1"}, []string{"step", "step", "step", "swap"}},
 		{"face swap off", true, false, nil, []string{"step", "step", "step"}},
 		{"no identity no swap", false, true, nil, []string{"step", "step", "step"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			e := pprNewEnv(t, pnNatasha(false, tt.fluxID))
+			e := pprNewEnv(t, pnMarina(false, tt.fluxID))
 			z := e.preset(t, "z", "Z-Image", "")
 			x := e.preset(t, "x", "SDXL", `[{"name":"film","weight":0.55}]`)
 			f := e.preset(t, "f", "Flux.1", "")
@@ -285,15 +285,15 @@ func TestTools_CompoundGeneratePerson(t *testing.T) {
 				"compound_preset_id": float64(cp.ID),
 				"description":        "a woman on a pier",
 				"seed":               float64(2),
-				"person":             "Наташа",
+				"person":             "Марина",
 				"face_swap":          tt.faceSwap,
 			})
 
 			prompts := e.sd.prompts()
 			require.Len(t, prompts, 3, out)
-			assert.Equal(t, map[string]string{"natasha_curated": "1"}, pprLoras(prompts[0]))
+			assert.Equal(t, map[string]string{"marina_test": "1"}, pprLoras(prompts[0]))
 			assert.Equal(t, map[string]string{"film": "0.55"}, pprLoras(prompts[1]))
-			assert.Equal(t, map[string]string{"natasha_curated_flux1": "1"}, pprLoras(prompts[2]))
+			assert.Equal(t, map[string]string{"marina_test_flux1": "1"}, pprLoras(prompts[2]))
 			assert.Equal(t, tt.wantSwaps, e.sd.persons)
 			assert.Equal(t, tt.wantOrder, e.sd.order)
 			path, _ := m["path"].(string)
@@ -329,7 +329,7 @@ func TestPeopleTrain_DisplayNamePassedThrough(t *testing.T) {
 		set  any
 		want string
 	}{
-		{"cyrillic name", "Наташа", "Наташа"},
+		{"cyrillic name", "Марина", "Марина"},
 		{"no name", nil, ""},
 	}
 	for _, tt := range tests {
@@ -337,7 +337,7 @@ func TestPeopleTrain_DisplayNamePassedThrough(t *testing.T) {
 			t.Parallel()
 			tr := &pprTrainer{ptFakeTrainer: ptFakeTrainer{bases: ptBases()}}
 			s := ptServer(t, tr)
-			args := map[string]any{"folder": t.TempDir(), "name": "natasha_z", "gender": "woman", "base": "Z-Image"}
+			args := map[string]any{"folder": t.TempDir(), "name": "marina_z", "gender": "woman", "base": "Z-Image"}
 			if tt.set != nil {
 				args["display_name"] = tt.set
 			}
@@ -346,6 +346,44 @@ func TestPeopleTrain_DisplayNamePassedThrough(t *testing.T) {
 
 			assert.Equal(t, []string{tt.want}, tr.displays)
 			require.Len(t, tr.trainCalls(), 1)
+		})
+	}
+}
+
+func TestTools_GeneratePersonLoRAAndFaceOnDifferentCards(t *testing.T) {
+	t.Parallel()
+	people := []serverclient.Person{
+		pnPerson("marina_test", "Z-Image", "Марина", true),
+		pnPerson("marina_test_moss", "Moss-Image", "Марина", false),
+	}
+	for _, tc := range []struct {
+		name      string
+		person    map[string]any
+		wantLora  map[string]string
+		wantFaces []string
+	}{
+		{"LoRA of the base, the face from the other card", map[string]any{"name": "Марина", "face_swap": true}, map[string]string{"marina_test_moss": "1"}, []string{"marina_test"}},
+		{"LoRA off: no LoRA, the face only", map[string]any{"name": "Марина", "face_swap": true, "lora": false}, map[string]string{}, []string{"marina_test"}},
+		{"SDXL style, no LoRA there: the face only", nil, map[string]string{}, []string{"marina_test"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			e := pprNewEnv(t, people)
+			base := "Moss-Image"
+			person := tc.person
+			if tc.person == nil {
+				base, person = "SDXL", map[string]any{"name": "Марина", "face_swap": true, "lora": false}
+			}
+			p := e.preset(t, "style "+base, base, "")
+			args := map[string]any{"preset_id": float64(p.ID), "seed": float64(3), "overrides": map[string]any{"person": person}}
+
+			out, err := styExec(e.srv, "generate", args)
+
+			require.NoError(t, err, out)
+			reqs := e.sd.txtReqs()
+			require.Len(t, reqs, 1)
+			assert.Equal(t, tc.wantLora, pprLoras(reqs[0].Prompt), reqs[0].Prompt)
+			assert.Equal(t, tc.wantFaces, e.sd.persons)
 		})
 	}
 }

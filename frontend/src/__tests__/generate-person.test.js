@@ -3,7 +3,7 @@ import { mount, enableAutoUnmount } from '@vue/test-utils'
 import { clearEventMocks } from './mocks/runtime'
 
 import GeneratePage from '../components/GeneratePage.vue'
-import { GetSettings, ListPresets, EnqueueTxt2Img, GetModelCatalog, ListPeople } from '../wailsjs/go/main/App.js'
+import { GetSettings, ListPresets, EnqueueTxt2Img, GetModelCatalog, ListPeople, FaceSwapStatus } from '../wailsjs/go/main/App.js'
 import { t } from '../i18n/index.js'
 import { settle } from './helpers/index.js'
 import { loadPeople } from '../peopleStore.js'
@@ -92,14 +92,44 @@ describe('generate: person picker', () => {
     expect(card.find('[data-testid="gen-person-off"]').exists()).toBe(false)
   })
 
-  it('style on a model without training: section inactive, no picker, reason shown, no person in the job', async () => {
+  it('Chroma style, the person has a face: the section is on, she is listed, only the face goes into the job', async () => {
+    ListPeople.mockImplementation(() => Promise.resolve([{ ...PEOPLE[0], identity: true }]))
+    FaceSwapStatus.mockImplementation(() => Promise.resolve('ok'))
+    await loadPeople()
     const w = await mountPage(4)
     const card = w.find('[data-testid="gen-person"]')
     expect(card.exists()).toBe(true)
+    expect(card.classes()).not.toContain('card-inactive')
+    const sel = card.find('[data-testid="gen-person-select"]')
+    expect(sel.exists()).toBe(true)
+    expect(sel.findAll('option').map(o => o.element.value)).toContain('anna')
+    await sel.setValue('anna')
+    expect(card.find('[data-testid="gen-person-lora"]').exists()).toBe(false)
+    const swap = card.find('[data-testid="gen-face-swap"]')
+    expect(swap.exists()).toBe(true)
+    await card.find('[data-testid="gen-face-swap-input"]').setValue(true)
+    await generate(w)
+    expect(EnqueueTxt2Img.mock.calls[0][0].overrides?.person).toEqual({ name: 'anna', face_swap: true, lora: false })
+  })
+
+  it('Chroma style, the person has a face but the swap is off: nothing to apply, no person in the job', async () => {
+    ListPeople.mockImplementation(() => Promise.resolve([{ ...PEOPLE[0], identity: true }]))
+    FaceSwapStatus.mockImplementation(() => Promise.resolve('ok'))
+    await loadPeople()
+    const w = await mountPage(4)
+    const card = w.find('[data-testid="gen-person"]')
+    expect(card.classes()).not.toContain('card-inactive')
+    await card.find('[data-testid="gen-person-select"]').setValue('anna')
+    await generate(w)
+    expect(EnqueueTxt2Img.mock.calls[0][0].overrides?.person).toBeUndefined()
+  })
+
+  it('Chroma style, nobody with a face: section inactive, reason names the model, no person in the job', async () => {
+    const w = await mountPage(4)
+    const card = w.find('[data-testid="gen-person"]')
     expect(card.classes()).toContain('card-inactive')
     expect(card.find('[data-testid="gen-person-select"]').exists()).toBe(false)
-    expect(card.find('[data-testid="gen-person-off"]').text()).toBe(t('people.off_wrong_model'))
-    expect(card.find('.card-subtitle').text()).toBe(t('gen.sub_people_wrong_model'))
+    expect(card.find('[data-testid="gen-person-off"]').text()).toBe(t('people.off_no_people_base', { base: 'Chroma' }))
     await generate(w)
     expect(EnqueueTxt2Img.mock.calls[0][0].overrides?.person).toBeUndefined()
   })

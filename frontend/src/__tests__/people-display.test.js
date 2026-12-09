@@ -9,7 +9,7 @@ import { settle } from './helpers/index.js'
 enableAutoUnmount(afterEach)
 
 const tid = (id) => `[data-testid="${id}"]`
-const NATASHA = { name: 'natasha_curated', trigger: 'natasha_woman', gender: 'woman', base: 'Z-Image', lora: 'natasha_curated', steps: 2000, display_name: 'Наташа' }
+const MARINA = { name: 'marina_test', trigger: 'marina_woman', gender: 'woman', base: 'Z-Image', lora: 'marina_test', steps: 2000, display_name: 'Марина' }
 const ANNA = { name: 'anna', trigger: 'anna_woman', gender: 'woman', base: 'Z-Image', lora: 'anna', steps: 2000 }
 
 beforeEach(() => {
@@ -17,7 +17,7 @@ beforeEach(() => {
   vi.useRealTimers()
   TrainingStatus.mockImplementation(() => Promise.resolve('ok'))
   ListTrainingJobs.mockImplementation(() => Promise.resolve([]))
-  ListPeople.mockImplementation(() => Promise.resolve([{ ...NATASHA }, { ...ANNA }]))
+  ListPeople.mockImplementation(() => Promise.resolve([{ ...MARINA }, { ...ANNA }]))
   TrainingBases.mockImplementation(() => Promise.resolve(['Z-Image']))
   SetPersonDisplay.mockImplementation((name, display) => Promise.resolve({ ...ANNA, display_name: display }))
 })
@@ -41,28 +41,28 @@ async function editName(w, rowText, value) {
 
 describe('people page: Name', () => {
   it('Name typed in the train form goes as the 3rd argument of TrainPerson', async () => {
-    PickPeopleFolder.mockImplementation(() => Promise.resolve('/photos/nat'))
-    TrainPerson.mockImplementation(() => Promise.resolve({ id: 't1', name: 'natasha_flux1', status: 'queued' }))
+    PickPeopleFolder.mockImplementation(() => Promise.resolve('/photos/mar'))
+    TrainPerson.mockImplementation(() => Promise.resolve({ id: 't1', name: 'marina_flux1', status: 'queued' }))
     const w = mount(PeoplePage)
     await settle()
     await w.findAll('button').find(b => b.text() === t('people.folder_pick')).trigger('click')
     await settle()
-    await w.find(tid('people-name')).setValue('natasha_flux1')
-    await w.find(tid('people-display')).setValue('Наташа')
+    await w.find(tid('people-name')).setValue('marina_flux1')
+    await w.find(tid('people-display')).setValue('Марина')
     await w.find(tid('people-gender')).setValue('woman')
     await w.find(tid('people-train')).trigger('click')
     await settle()
     expect(TrainPerson).toHaveBeenCalledTimes(1)
-    expect(TrainPerson.mock.calls[0][0]).toBe('/photos/nat')
-    expect(TrainPerson.mock.calls[0][1]).toBe('natasha_flux1')
-    expect(TrainPerson.mock.calls[0][2]).toBe('Наташа')
+    expect(TrainPerson.mock.calls[0][0]).toBe('/photos/mar')
+    expect(TrainPerson.mock.calls[0][1]).toBe('marina_flux1')
+    expect(TrainPerson.mock.calls[0][2]).toBe('Марина')
   })
 
   it('row shows display_name', async () => {
     const w = mount(PeoplePage)
     await settle()
-    const r = row(w, 'natasha_curated')
-    expect(r.find(tid('people-display-name')).text()).toContain('Наташа')
+    const r = row(w, 'marina_test')
+    expect(r.find(tid('people-display-name')).text()).toContain('Марина')
   })
 
   it('editing Name calls SetPersonDisplay(lora, name, false)', async () => {
@@ -81,11 +81,11 @@ describe('people page: Name', () => {
       : Promise.reject(new Error('Имя уже у другой LoRA этой базы (display_taken)')))
     const w = mount(PeoplePage)
     await settle()
-    await editName(w, 'anna', 'Наташа')
+    await editName(w, 'anna', 'Марина')
     expect(confirm).toHaveBeenCalledTimes(1)
     expect(SetPersonDisplay).toHaveBeenCalledTimes(2)
-    expect(SetPersonDisplay).toHaveBeenNthCalledWith(1, 'anna', 'Наташа', false)
-    expect(SetPersonDisplay).toHaveBeenNthCalledWith(2, 'anna', 'Наташа', true)
+    expect(SetPersonDisplay).toHaveBeenNthCalledWith(1, 'anna', 'Марина', false)
+    expect(SetPersonDisplay).toHaveBeenNthCalledWith(2, 'anna', 'Марина', true)
   })
 
   it('display_taken: confirm no → no replace call', async () => {
@@ -94,10 +94,10 @@ describe('people page: Name', () => {
     SetPersonDisplay.mockImplementation(() => Promise.reject(new Error('Имя уже у другой LoRA этой базы (display_taken)')))
     const w = mount(PeoplePage)
     await settle()
-    await editName(w, 'anna', 'Наташа')
+    await editName(w, 'anna', 'Марина')
     expect(confirm).toHaveBeenCalledTimes(1)
     expect(SetPersonDisplay).toHaveBeenCalledTimes(1)
-    expect(SetPersonDisplay).not.toHaveBeenCalledWith('anna', 'Наташа', true)
+    expect(SetPersonDisplay).not.toHaveBeenCalledWith('anna', 'Марина', true)
   })
 
   it('other server error: no confirm, no replace', async () => {
@@ -106,18 +106,18 @@ describe('people page: Name', () => {
     SetPersonDisplay.mockImplementation(() => Promise.reject(new Error('слишком длинное имя (display_invalid)')))
     const w = mount(PeoplePage)
     await settle()
-    await editName(w, 'anna', 'Наташа')
+    await editName(w, 'anna', 'Марина')
     expect(confirm).not.toHaveBeenCalled()
     expect(SetPersonDisplay).toHaveBeenCalledTimes(1)
   })
 
   it('empty Name clears it: SetPersonDisplay with an empty string', async () => {
-    SetPersonDisplay.mockImplementation(() => Promise.resolve({ ...NATASHA, display_name: '' }))
+    SetPersonDisplay.mockImplementation(() => Promise.resolve({ ...MARINA, display_name: '' }))
     const w = mount(PeoplePage)
     await settle()
-    await editName(w, 'natasha_curated', '')
+    await editName(w, 'marina_test', '')
     expect(SetPersonDisplay).toHaveBeenCalledTimes(1)
-    expect(SetPersonDisplay.mock.calls[0][0]).toBe('natasha_curated')
+    expect(SetPersonDisplay.mock.calls[0][0]).toBe('marina_test')
     expect(SetPersonDisplay.mock.calls[0][1]).toBe('')
   })
 })

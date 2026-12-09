@@ -71,6 +71,7 @@ describe('GeneratePage: form state persistence', () => {
       gen_preset_id: '2', gen_type_id: '4', gen_description: 'a fox', gen_negative: 'rain', gen_desc_id: '',
       gen_extra_prompt: 'xp', gen_extra_negative: 'xn', gen_mode: 'preset', gen_compound_preset_id: '',
       gen_custom_steps: expect.any(String), gen_resolution_id: '3', gen_hires_profile_id: '8', gen_count: '100',
+      gen_person: '', gen_person_lora: 'true', gen_face_swap: 'false',
     })
   })
 
@@ -120,6 +121,7 @@ describe('GeneratePage: form state persistence', () => {
     expect({ ...shared }).toEqual({
       description: 'edited', negative: 'shared neg', selectedPresetId: 1, selectedCompoundPresetId: 10,
       genMode: 'preset', selectedResolutionId: 30, selectedHiresProfileId: 31,
+      person: '', personLora: true, faceSwap: false,
     })
   })
 })

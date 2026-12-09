@@ -29,11 +29,11 @@ func snPerson(lora, base, display string, identity bool) serverclient.Person {
 	return serverclient.Person{Name: lora, Lora: lora, Base: base, DisplayName: display, Gender: "woman", Identity: identity}
 }
 
-func snNatasha(zID, fluxID bool) spPeople {
+func snMarina(zID, fluxID bool) spPeople {
 	return spPeople{list: []serverclient.Person{
-		snPerson("natasha_curated", "Z-Image", "Наташа", zID),
-		snPerson("natasha_curated_moss", "Moss-Image", "Наташа", false),
-		snPerson("natasha_curated_flux1", "Flux.1", "Наташа", fluxID),
+		snPerson("marina_test", "Z-Image", "Марина", zID),
+		snPerson("marina_test_moss", "Moss-Image", "Марина", false),
+		snPerson("marina_test_flux1", "Flux.1", "Марина", fluxID),
 		snPerson("ivan_x", "SDXL", "", false),
 	}}
 }
@@ -62,13 +62,13 @@ func TestStylistShootName_ByBase(t *testing.T) {
 		wantBase  string
 		wantModel string
 	}{
-		{"name with several bases requires base", snNatasha(false, false), snReq("Наташа", "", 0, false), []string{"Z-Image", "Moss-Image", "Flux.1"}, "", "", ""},
-		{"name with base", snNatasha(false, false), snReq("Наташа", "Flux.1", 0, false), nil, "natasha_curated_flux1", "Flux.1", stylist.Models["Flux.1"].Model},
-		{"name with other base", snNatasha(false, false), snReq("Наташа", "Moss-Image", 0, false), nil, "natasha_curated_moss", "Moss-Image", stylist.Models["Moss-Image"].Model},
-		{"name with base without lora", snNatasha(false, false), snReq("Наташа", "SDXL", 0, false), []string{"SDXL"}, "", "", ""},
+		{"name with several bases requires base", snMarina(false, false), snReq("Марина", "", 0, false), []string{"Z-Image", "Moss-Image", "Flux.1"}, "", "", ""},
+		{"name with base", snMarina(false, false), snReq("Марина", "Flux.1", 0, false), nil, "marina_test_flux1", "Flux.1", stylist.Models["Flux.1"].Model},
+		{"name with other base", snMarina(false, false), snReq("Марина", "Moss-Image", 0, false), nil, "marina_test_moss", "Moss-Image", stylist.Models["Moss-Image"].Model},
+		{"name with base without lora", snMarina(false, false), snReq("Марина", "SDXL", 0, false), []string{"SDXL"}, "", "", ""},
 		{"single lora needs no base", spPeople{list: []serverclient.Person{snPerson("olga_z", "Z-Image", "Ольга", false)}}, snReq("Ольга", "", 0, false), nil, "olga_z", "Z-Image", stylist.Models["Z-Image"].Model},
-		{"lora without name by lora name", snNatasha(false, false), snReq("ivan_x", "", 0, false), nil, "ivan_x", "SDXL", stylist.Models["SDXL"].Model},
-		{"unknown name", snNatasha(false, false), snReq("Мария", "", 0, false), []string{"Мария"}, "", "", ""},
+		{"lora without name by lora name", snMarina(false, false), snReq("ivan_x", "", 0, false), nil, "ivan_x", "SDXL", stylist.Models["SDXL"].Model},
+		{"unknown name", snMarina(false, false), snReq("Мария", "", 0, false), []string{"Мария"}, "", "", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -105,17 +105,17 @@ func TestStylistShootName_Pipeline(t *testing.T) {
 		wantSwap bool
 		swapName string
 	}{
-		{"loras on z and flux, identity on flux", snNatasha(false, true), 7, true, false, true, "natasha_curated_flux1"},
-		{"identity on both, first by step order", snNatasha(true, true), 7, true, false, true, "natasha_curated"},
-		{"no identity, no face swap", snNatasha(false, false), 7, true, false, false, ""},
-		{"checkbox off, no face swap", snNatasha(true, true), 7, false, false, false, ""},
-		{"no step with lora", snNatasha(true, true), 8, true, true, false, ""},
-		{"unknown pipeline", snNatasha(true, true), 99, true, true, false, ""},
+		{"loras on z and flux, identity on flux", snMarina(false, true), 7, true, false, true, "marina_test_flux1"},
+		{"identity on both, first by step order", snMarina(true, true), 7, true, false, true, "marina_test"},
+		{"no identity, no face swap", snMarina(false, false), 7, true, false, false, ""},
+		{"checkbox off, no face swap", snMarina(true, true), 7, false, false, false, ""},
+		{"no step with lora", snMarina(true, true), 8, true, true, false, ""},
+		{"unknown pipeline", snMarina(true, true), 99, true, true, false, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			q := &spQueue{}
-			_, err := stylistShoot(context.Background(), tt.people, snPipesAll(), q, false, snReq("Наташа", "", tt.pipeline, tt.faceSwap))
+			_, err := stylistShoot(context.Background(), tt.people, snPipesAll(), q, false, snReq("Марина", "", tt.pipeline, tt.faceSwap))
 			if tt.wantErr {
 				require.Error(t, err)
 				assert.Empty(t, q.jobs)
@@ -126,7 +126,7 @@ func TestStylistShootName_Pipeline(t *testing.T) {
 			p := q.jobs[0].params
 			assert.Equal(t, tt.pipeline, p.Pipeline)
 			assert.Equal(t, "Z→SDXL→Flux", p.PipelineName)
-			assert.Equal(t, map[string]string{"Z-Image": "natasha_curated", "Flux.1": "natasha_curated_flux1"}, p.PersonLoras)
+			assert.Equal(t, map[string]string{"Z-Image": "marina_test", "Flux.1": "marina_test_flux1"}, p.PersonLoras)
 			assert.NotContains(t, p.Prompt, "<lora:")
 			assert.Equal(t, tt.wantSwap, p.FaceSwap)
 			if tt.wantSwap {
@@ -138,7 +138,7 @@ func TestStylistShootName_Pipeline(t *testing.T) {
 
 func TestStylistShootName_PipelineWithoutLookup(t *testing.T) {
 	q := &spQueue{}
-	_, err := stylistShoot(context.Background(), snNatasha(true, true), nil, q, false, snReq("Наташа", "", 7, true))
+	_, err := stylistShoot(context.Background(), snMarina(true, true), nil, q, false, snReq("Марина", "", 7, true))
 	require.Error(t, err)
 	assert.Empty(t, q.jobs)
 }

@@ -44,17 +44,17 @@ func TestStylistShootPreset_Target(t *testing.T) {
 		wantSwap  bool
 		wantTitle string
 	}{
-		{"style on Moss picks Moss LoRA", 3, false, "", "natasha_curated_moss", "Moss-Image", false, "Плёнка"},
-		{"style on Flux.1 with identity enables face swap", 5, true, "", "natasha_curated_flux1", "Flux.1", true, "Кино"},
+		{"style on Moss picks Moss LoRA", 3, false, "", "marina_test_moss", "Moss-Image", false, "Плёнка"},
+		{"style on Flux.1 with identity enables face swap", 5, true, "", "marina_test_flux1", "Flux.1", true, "Кино"},
 		{"style on a model without the person's LoRA", 4, false, "«Журнал»", "", "", false, ""},
 		{"unknown style", 99, false, "пресет", "", "", false, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			q := &spQueue{}
-			req := snReq("Наташа", "", 0, tt.faceSwap)
+			req := snReq("Марина", "", 0, tt.faceSwap)
 			req.Preset = tt.preset
-			_, err := stylistShoot(context.Background(), snNatasha(false, true), ptPipesAll(), q, false, req)
+			_, err := stylistShoot(context.Background(), snMarina(false, true), ptPipesAll(), q, false, req)
 			if tt.wantErr != "" {
 				require.Error(t, err)
 				assert.Contains(t, err.Error(), tt.wantErr)
@@ -78,9 +78,9 @@ func TestStylistShootPreset_Target(t *testing.T) {
 }
 
 func TestStylistShootPreset_NoLookup(t *testing.T) {
-	req := snReq("Наташа", "", 0, false)
+	req := snReq("Марина", "", 0, false)
 	req.Preset = 3
-	_, err := stylistShoot(context.Background(), snNatasha(false, false), snPipesAll(), &spQueue{}, false, req)
+	_, err := stylistShoot(context.Background(), snMarina(false, false), snPipesAll(), &spQueue{}, false, req)
 	require.Error(t, err)
 }
 
@@ -101,10 +101,10 @@ func TestStylistShootOverrides(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			q := &spQueue{}
-			req := snReq("Наташа", tt.base, tt.pipeline, false)
+			req := snReq("Марина", tt.base, tt.pipeline, false)
 			req.Preset = tt.preset
 			req.Overrides = ov
-			_, err := stylistShoot(context.Background(), snNatasha(false, false), ptPipesAll(), q, false, req)
+			_, err := stylistShoot(context.Background(), snMarina(false, false), ptPipesAll(), q, false, req)
 			require.NoError(t, err)
 			require.Len(t, q.jobs, 1)
 			p := q.jobs[0].params
@@ -122,12 +122,12 @@ func TestStylistShootOverrides(t *testing.T) {
 
 	t.Run("model without overrides keeps LoRA in the prompt", func(t *testing.T) {
 		q := &spQueue{}
-		_, err := stylistShoot(context.Background(), snNatasha(false, false), ptPipesAll(), q, false, snReq("Наташа", "Moss-Image", 0, false))
+		_, err := stylistShoot(context.Background(), snMarina(false, false), ptPipesAll(), q, false, snReq("Марина", "Moss-Image", 0, false))
 		require.NoError(t, err)
 		p := q.jobs[0].params
 		assert.Nil(t, p.Overrides)
 		assert.Empty(t, p.PersonLora)
-		assert.Contains(t, p.Prompt, "<lora:natasha_curated_moss:1>")
+		assert.Contains(t, p.Prompt, "<lora:marina_test_moss:1>")
 	})
 }
 
@@ -147,11 +147,11 @@ func TestStylistShoot_StyleDecidesTheLook(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			q := &spQueue{}
-			req := snReq("Наташа", tt.base, tt.pipeline, false)
+			req := snReq("Марина", tt.base, tt.pipeline, false)
 			req.Preset = tt.preset
-			people := snNatasha(false, false)
+			people := snMarina(false, false)
 			if tt.preset == 4 {
-				people.list = append(people.list, snPerson("natasha_sdxl", "SDXL", "Наташа", false))
+				people.list = append(people.list, snPerson("marina_sdxl", "SDXL", "Марина", false))
 			}
 			_, err := stylistShoot(context.Background(), people, ptPipesAll(), q, false, req)
 			require.NoError(t, err)

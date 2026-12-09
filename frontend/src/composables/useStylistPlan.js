@@ -22,9 +22,9 @@ export function defaultAspects() {
   return Object.fromEntries(ASPECTS.map(a => [a, { mode: 'auto', ids: [], text: '' }]))
 }
 
-export function stylistPeople(list) {
+export function stylistPeople(list, swapOff = false) {
   if (!Array.isArray(list)) return []
-  return list.filter(p => (p?.lora || p?.identity) && TRAIN_BASES.includes(p.base))
+  return list.filter(p => (p?.lora || (!swapOff && p?.identity)) && TRAIN_BASES.includes(p.base))
 }
 
 export function clampFrames(v) {
@@ -841,7 +841,7 @@ export function useStylistPlan() {
       return
     }
     const source = form.planningMode === 'auto' ? { ...form, aspects: defaultAspects() } : form
-    return enqueuePlanning({ mode: 'suggest', suggest: { plan: buildPlanRequest(source), target: form.targetLocked ? form.target : '', garment_outfit: form.garment ? form.garmentOutfit : '' } })
+    return enqueuePlanning({ mode: 'suggest', suggest: { plan: buildPlanRequest(source), target: form.targetLocked ? form.target : '', garment_outfit: form.garment ? form.garmentOutfit : '', use_lora: !!form.useLora } })
   }
 
   function installSuggestedPlan(result) {

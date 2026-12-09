@@ -229,15 +229,15 @@ func TestPhotoSetCond_CopiedDownscaledJPEGWithThumb(t *testing.T) {
 	t.Parallel()
 	e := newSetEnv(t)
 	src := writePNG(t, e.src, 2, 2400, 1200)
-	res, err := e.add(t, SetAddRequest{Path: src, Key: "Наташа"})
+	res, err := e.add(t, SetAddRequest{Path: src, Key: "Марина"})
 	require.NoError(t, err)
 	require.NotNil(t, res.Photo)
-	assert.Equal(t, "Наташа", res.Photo.PersonKey)
+	assert.Equal(t, "Марина", res.Photo.PersonKey)
 	assert.Positive(t, res.Photo.ID)
 
 	require.NoError(t, os.Remove(src))
 
-	imgs := folderImages(t, e, "Наташа")
+	imgs := folderImages(t, e, "Марина")
 	require.Len(t, imgs, 1)
 	cfg, format := decodeFile(t, imgs[0])
 	assert.Equal(t, "jpeg", format)

@@ -27,13 +27,13 @@ const CATALOG = {
     { name: 'juggernautXL', base: 'SDXL', filename: 'juggernautXL.safetensors' },
   ],
 }
-const NAT = { name: 'natasha_curated', trigger: 'nat_woman', gender: 'woman', base: 'Z-Image', lora: 'natasha_curated', steps: 2000, display_name: 'Наташа', identity: true }
+const MAR = { name: 'marina_test', trigger: 'mar_woman', gender: 'woman', base: 'Z-Image', lora: 'marina_test', steps: 2000, display_name: 'Марина', identity: true }
 const ZX = { id: 10, name: 'ZX', steps: [{ preset_id: 1, denoising_strength: 0 }, { preset_id: 2, denoising_strength: 0.4 }] }
 const IDEAS = [
   { id: 1, name: 'Cafe', text: 'a woman in a cafe', type: '', negative_prompt: '', created_at: '2026-03-01T10:00:00Z' },
   { id: 2, name: 'Street', text: 'a woman on a night street', type: '', negative_prompt: '', created_at: '2026-01-01T10:00:00Z' },
 ]
-const PERSON = { name: 'natasha_curated' }
+const PERSON = { name: 'marina_test' }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -43,7 +43,7 @@ beforeEach(() => {
   ListCompoundPresets.mockImplementation(() => Promise.resolve([structuredClone(ZX)]))
   ListDescriptions.mockImplementation(() => Promise.resolve(IDEAS.map(d => ({ ...d }))))
   GetModelCatalog.mockImplementation(() => Promise.resolve(structuredClone(CATALOG)))
-  ListPeople.mockImplementation(() => Promise.resolve([{ ...NAT }]))
+  ListPeople.mockImplementation(() => Promise.resolve([{ ...MAR }]))
   FaceSwapStatus.mockImplementation(() => Promise.resolve('ok'))
   EnqueueTxt2Img.mockImplementation(() => Promise.resolve(101))
   EnqueueCompound.mockImplementation(() => Promise.resolve(201))
@@ -82,7 +82,7 @@ function setupBatch(mode, extra = {}) {
   vi.spyOn(api, 'enqueueTxt2Img').mockImplementation(enqueueTxt2Img)
   vi.spyOn(api, 'enqueueCompound').mockImplementation(enqueueCompound)
   const presetParams = vi.fn(() => ({ overrides: { person: { ...PERSON } } }))
-  const pipelineParams = vi.fn(() => ({ person: { ...PERSON, loras: { 'Z-Image': 'natasha_curated' } } }))
+  const pipelineParams = vi.fn(() => ({ person: { ...PERSON, loras: { 'Z-Image': 'marina_test' } } }))
   const batch = useIdeasBatch({
     savedDescs: ref(IDEAS.map(d => ({ ...d }))),
     showSavedDescs: ref(false),
@@ -121,8 +121,8 @@ describe('generate: ideas batch keeps the picked person', () => {
     const jobs = enqueued(EnqueueTxt2Img)
     expect(jobs).toHaveLength(2)
     expect(jobs[0].idea).toBe('a woman in a cafe')
-    expect(jobs[0].overrides.person).toEqual({ name: 'natasha_curated', face_swap: true })
-    expect(jobs[1].overrides.person).toEqual({ name: 'natasha_curated', face_swap: true })
+    expect(jobs[0].overrides.person).toEqual({ name: 'marina_test', face_swap: true })
+    expect(jobs[1].overrides.person).toEqual({ name: 'marina_test', face_swap: true })
     expect(EnqueueCompound).not.toHaveBeenCalled()
   })
 
@@ -152,7 +152,7 @@ describe('generate: ideas batch keeps the picked person', () => {
     const jobs = enqueued(EnqueueCompound)
     expect(jobs).toHaveLength(2)
     expect(jobs[0].compound_preset_id).toBe(10)
-    expect(jobs[0].person).toMatchObject({ name: 'natasha_curated', loras: { 'Z-Image': 'natasha_curated' } })
+    expect(jobs[0].person).toMatchObject({ name: 'marina_test', loras: { 'Z-Image': 'marina_test' } })
     expect(jobs[1].person).toEqual(jobs[0].person)
     expect(EnqueueTxt2Img).not.toHaveBeenCalled()
   })
@@ -170,7 +170,7 @@ describe('generate: ideas batch keeps the picked person', () => {
     await runIdeas(w, { perIdea: 2, ideas: 2 })
     const jobs = enqueued(EnqueueTxt2Img)
     expect(jobs.map(j => j.idea)).toEqual(['a woman in a cafe', 'a woman in a cafe', 'a woman on a night street', 'a woman on a night street'])
-    expect(jobs.every(j => j.overrides?.person?.name === 'natasha_curated')).toBe(true)
+    expect(jobs.every(j => j.overrides?.person?.name === 'marina_test')).toBe(true)
   })
 })
 
@@ -183,7 +183,7 @@ describe('useIdeasBatch: person params', () => {
     expect(s.enqueueCompound).not.toHaveBeenCalled()
     const jobs = enqueued(s.enqueueTxt2Img)
     expect(jobs).toHaveLength(4)
-    expect(jobs.every(j => j.overrides?.person?.name === 'natasha_curated')).toBe(true)
+    expect(jobs.every(j => j.overrides?.person?.name === 'marina_test')).toBe(true)
   })
 
   it('workflow mode: the pipeline person goes to every job', async () => {
@@ -193,7 +193,7 @@ describe('useIdeasBatch: person params', () => {
     const jobs = enqueued(s.enqueueCompound)
     expect(jobs).toHaveLength(2)
     expect(jobs[0].compound_preset_id).toBe(10)
-    expect(jobs.every(j => j.person?.loras?.['Z-Image'] === 'natasha_curated')).toBe(true)
+    expect(jobs.every(j => j.person?.loras?.['Z-Image'] === 'marina_test')).toBe(true)
   })
 
   it('custom mode: the pipeline person goes to every job', async () => {
@@ -202,16 +202,16 @@ describe('useIdeasBatch: person params', () => {
     const jobs = enqueued(s.enqueueCompound)
     expect(jobs).toHaveLength(2)
     expect(jobs[0].steps).toEqual([{ preset_id: 1, denoising_strength: 0.4 }])
-    expect(jobs.every(j => j.person?.name === 'natasha_curated')).toBe(true)
+    expect(jobs.every(j => j.person?.name === 'marina_test')).toBe(true)
   })
 
   it('params are a snapshot of the batch start: a later change of the pick does not reach the jobs', async () => {
-    let person = { name: 'natasha_curated' }
+    let person = { name: 'marina_test' }
     const s = setupBatch('preset', { presetParams: () => ({ overrides: { person } }) })
     s.enqueueTxt2Img.mockImplementation(async () => { person = { name: 'someone_else' }; return 1 })
     await s.runIdeasBatchFromModal({ ids: [1, 2], perIdea: 2 })
     const names = enqueued(s.enqueueTxt2Img).map(j => j.overrides.person.name)
-    expect(names).toEqual(['natasha_curated', 'natasha_curated', 'natasha_curated', 'natasha_curated'])
+    expect(names).toEqual(['marina_test', 'marina_test', 'marina_test', 'marina_test'])
   })
 
   it('no person: overrides stay null, no person key in the pipeline job', async () => {

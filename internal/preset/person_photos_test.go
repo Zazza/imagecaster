@@ -71,7 +71,7 @@ func TestPersonPhotos_RoundTripExact(t *testing.T) {
 		{name: "zero dhash", dhash: 0, emb: []float32{0.25, 0.75}},
 	}
 	for i, tt := range tests {
-		p := personPhotoFixture("Наташа", tt.name+".jpg", tt.dhash, tt.emb)
+		p := personPhotoFixture("Марина", tt.name+".jpg", tt.dhash, tt.emb)
 		require.NoError(t, db.AddPersonPhoto(p), tt.name)
 		require.Positive(t, p.ID, "id assigned")
 
@@ -80,7 +80,7 @@ func TestPersonPhotos_RoundTripExact(t *testing.T) {
 		require.NotNil(t, got)
 		assert.Equal(t, tt.dhash, got.DHash, tt.name)
 		assert.Equal(t, tt.emb, got.Embedding, tt.name)
-		assert.Equal(t, "Наташа", got.PersonKey)
+		assert.Equal(t, "Марина", got.PersonKey)
 		assert.Equal(t, tt.name+".jpg", got.FileName)
 		assert.Equal(t, "src-"+tt.name+".jpg", got.SourceName)
 		assert.Equal(t, 1024, got.Width)
@@ -90,7 +90,7 @@ func TestPersonPhotos_RoundTripExact(t *testing.T) {
 		assert.Equal(t, 412.25, got.Sharpness)
 		assert.NotEmpty(t, got.AddedAt)
 
-		list, err := db.ListPersonPhotos("Наташа")
+		list, err := db.ListPersonPhotos("Марина")
 		require.NoError(t, err)
 		require.Len(t, list, i+1)
 		var found bool

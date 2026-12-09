@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Zazza/imagecaster/internal/generation"
@@ -57,13 +58,27 @@ func resolvePerson(list []serverclient.Person, name string, models []string, fac
 		for b := range all {
 			have = append(have, b)
 		}
-		if len(have) == 0 {
+		slices.Sort(have)
+		if len(have) == 0 && face == "" {
+			return nil, fmt.Errorf("«%s»: нет ни LoRA, ни лица для подмены (face_swap)", key)
+		}
+		if !needLora {
 			if face == "" {
-				return nil, fmt.Errorf("«%s»: нет ни LoRA, ни лица для подмены (face_swap)", key)
+				return nil, fmt.Errorf("«%s»: нечего применять: у человека нет LoRA под эти модели и нет лица для подмены — добавьте лицо на странице «Люди» и включите face_swap", key)
 			}
+			return nil, fmt.Errorf("«%s»: нечего применять: у человека нет LoRA под эти модели — включите face_swap, чтобы подменить лицо", key)
+		}
+		if len(have) == 0 {
 			return nil, fmt.Errorf("«%s»: нет LoRA для моделей этой генерации; лицо для подмены есть — снимайте с face_swap=true и person_lora=false", key)
 		}
 		return nil, fmt.Errorf("«%s»: нет LoRA для моделей этой генерации; LoRA есть для: %s", key, strings.Join(have, ", "))
+	}
+	if !needLora {
+		ov := &generation.PersonOverride{Name: first, Lora: generation.LoraOff()}
+		if faceSwap && face != "" {
+			ov.FaceSwap, ov.FaceSwapName = true, face
+		}
+		return ov, nil
 	}
 	ov := &generation.PersonOverride{Name: first, Loras: loras}
 	if faceSwap && face != "" {

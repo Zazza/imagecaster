@@ -92,5 +92,9 @@ func (s *Service) faceSwapOverride(ov *PresetOverrides, imgB64 string) (string, 
 	if ov == nil || !validPerson(ov.Person) || !ov.Person.FaceSwap {
 		return imgB64, ""
 	}
-	return s.FaceSwap(imgB64, ov.Person.Name)
+	face := ov.Person.Name
+	if n := ov.Person.FaceSwapName; personNameRe.MatchString(n) {
+		face = n
+	}
+	return s.FaceSwap(imgB64, face)
 }

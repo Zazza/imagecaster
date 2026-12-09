@@ -54,6 +54,25 @@ func (a *App) PickPeopleFolder() (string, error) {
 	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Папка с фото человека"})
 }
 
+var facePhotoFilter = runtime.FileFilter{DisplayName: "Images", Pattern: "*.jpg;*.jpeg;*.png;*.webp"}
+
+func (a *App) PickFacePhotos() ([]string, error) {
+	return pickedFacePhotos(runtime.OpenMultipleFilesDialog(a.ctx, runtime.OpenDialogOptions{
+		Title:   "Фото лица человека",
+		Filters: []runtime.FileFilter{facePhotoFilter},
+	}))
+}
+
+func pickedFacePhotos(paths []string, err error) ([]string, error) {
+	if err != nil {
+		return nil, err
+	}
+	if paths == nil {
+		return []string{}, nil
+	}
+	return paths, nil
+}
+
 func (a *App) TrainPerson(folder, name, display, gender, base string, hold bool) (*serverclient.TrainJob, error) {
 	return a.trainPerson(folder, name, display, gender, base, hold, false)
 }
@@ -214,6 +233,19 @@ func (a *App) AddPersonIdentity(folder, name string) (*serverclient.Person, erro
 	p, err := a.peopleSvc().AddIdentity(ctx, folder, name)
 	if err != nil {
 		a.log.Warn("people: identity %q: %s", name, err)
+	}
+	return p, err
+}
+
+func (a *App) AddPersonIdentityFiles(files []string, name string) (*serverclient.Person, error) {
+	if a.serverClient.GetBaseURL() == "" {
+		return nil, errors.New("сервер Imagecaster не настроен")
+	}
+	ctx, cancel := a.peopleCtx(0)
+	defer cancel()
+	p, err := a.peopleSvc().AddIdentityFiles(ctx, files, name)
+	if err != nil {
+		a.log.Warn("people: identity files %q: %s", name, err)
 	}
 	return p, err
 }

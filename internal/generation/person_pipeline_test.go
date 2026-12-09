@@ -10,9 +10,9 @@ import (
 
 func TestStepPersonLora(t *testing.T) {
 	t.Parallel()
-	natasha := map[string]string{
-		"Z-Image": "natasha_curated",
-		"Flux.1":  "natasha_curated_flux1",
+	marina := map[string]string{
+		"Z-Image": "marina_test",
+		"Flux.1":  "marina_test_flux1",
 	}
 	tests := []struct {
 		name string
@@ -20,14 +20,14 @@ func TestStepPersonLora(t *testing.T) {
 		base string
 		want string
 	}{
-		{"map hit first base", &PersonOverride{Name: "natasha_curated", Loras: natasha}, "Z-Image", "natasha_curated"},
-		{"map hit other base", &PersonOverride{Name: "natasha_curated", Loras: natasha}, "Flux.1", "natasha_curated_flux1"},
-		{"map miss", &PersonOverride{Name: "natasha_curated", Loras: natasha}, "SDXL", ""},
+		{"map hit first base", &PersonOverride{Name: "marina_test", Loras: marina}, "Z-Image", "marina_test"},
+		{"map hit other base", &PersonOverride{Name: "marina_test", Loras: marina}, "Flux.1", "marina_test_flux1"},
+		{"map miss", &PersonOverride{Name: "marina_test", Loras: marina}, "SDXL", ""},
 		{"nil override", nil, "Z-Image", ""},
-		{"old form without map", &PersonOverride{Name: "natasha_curated"}, "Z-Image", ""},
-		{"empty map", &PersonOverride{Name: "natasha_curated", Loras: map[string]string{}}, "Z-Image", ""},
-		{"empty base", &PersonOverride{Name: "natasha_curated", Loras: natasha}, "", ""},
-		{"invalid lora name uppercase", &PersonOverride{Loras: map[string]string{"Z-Image": "Natasha"}}, "Z-Image", ""},
+		{"old form without map", &PersonOverride{Name: "marina_test"}, "Z-Image", ""},
+		{"empty map", &PersonOverride{Name: "marina_test", Loras: map[string]string{}}, "Z-Image", ""},
+		{"empty base", &PersonOverride{Name: "marina_test", Loras: marina}, "", ""},
+		{"invalid lora name uppercase", &PersonOverride{Loras: map[string]string{"Z-Image": "Marina"}}, "Z-Image", ""},
 		{"invalid lora name path", &PersonOverride{Loras: map[string]string{"Z-Image": "../evil"}}, "Z-Image", ""},
 		{"invalid lora name too short", &PersonOverride{Loras: map[string]string{"Z-Image": "a"}}, "Z-Image", ""},
 		{"invalid lora name with lora tag", &PersonOverride{Loras: map[string]string{"Z-Image": "x> <lora:y:9"}}, "Z-Image", ""},
@@ -50,12 +50,12 @@ func TestPersonOverride_PipelineJSON(t *testing.T) {
 	}{
 		{
 			"new form",
-			`{"name":"natasha_curated","loras":{"Z-Image":"natasha_curated","Flux.1":"natasha_curated_flux1"},"face_swap":true,"face_swap_name":"natasha_curated_flux1"}`,
+			`{"name":"marina_test","loras":{"Z-Image":"marina_test","Flux.1":"marina_test_flux1"},"face_swap":true,"face_swap_name":"marina_test_flux1"}`,
 			PersonOverride{
-				Name:         "natasha_curated",
-				Loras:        map[string]string{"Z-Image": "natasha_curated", "Flux.1": "natasha_curated_flux1"},
+				Name:         "marina_test",
+				Loras:        map[string]string{"Z-Image": "marina_test", "Flux.1": "marina_test_flux1"},
 				FaceSwap:     true,
-				FaceSwapName: "natasha_curated_flux1",
+				FaceSwapName: "marina_test_flux1",
 			},
 		},
 		{
@@ -90,17 +90,17 @@ func TestPersonOverride_OldFormOmitsNewFields(t *testing.T) {
 
 func TestGenerateCompoundImageParams_PersonJSON(t *testing.T) {
 	t.Parallel()
-	raw := `{"compound_preset_id":7,"extra_prompt":"in a cafe","person":{"name":"natasha_curated","loras":{"Z-Image":"natasha_curated","Flux.1":"natasha_curated_flux1"},"face_swap":true,"face_swap_name":"natasha_curated_flux1"}}`
+	raw := `{"compound_preset_id":7,"extra_prompt":"in a cafe","person":{"name":"marina_test","loras":{"Z-Image":"marina_test","Flux.1":"marina_test_flux1"},"face_swap":true,"face_swap_name":"marina_test_flux1"}}`
 
 	var p GenerateCompoundImageParams
 	require.NoError(t, json.Unmarshal([]byte(raw), &p))
 
 	assert.Equal(t, int64(7), p.CompoundPresetID)
 	require.NotNil(t, p.Person)
-	assert.Equal(t, "natasha_curated", p.Person.Name)
-	assert.Equal(t, map[string]string{"Z-Image": "natasha_curated", "Flux.1": "natasha_curated_flux1"}, p.Person.Loras)
+	assert.Equal(t, "marina_test", p.Person.Name)
+	assert.Equal(t, map[string]string{"Z-Image": "marina_test", "Flux.1": "marina_test_flux1"}, p.Person.Loras)
 	assert.True(t, p.Person.FaceSwap)
-	assert.Equal(t, "natasha_curated_flux1", p.Person.FaceSwapName)
+	assert.Equal(t, "marina_test_flux1", p.Person.FaceSwapName)
 
 	out, err := json.Marshal(p)
 	require.NoError(t, err)

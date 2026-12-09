@@ -29,6 +29,7 @@ func TestGenerateImage_FaceSwap(t *testing.T) {
 		swapRes    *sd.FaceSwapResult
 		swapErr    error
 		wantCalls  int
+		wantFace   string
 		wantImage  string
 		wantStatus string
 	}{
@@ -38,6 +39,25 @@ func TestGenerateImage_FaceSwap(t *testing.T) {
 			person:     &PersonOverride{Name: "anna", FaceSwap: true},
 			swapRes:    &sd.FaceSwapResult{Status: sd.FaceSwapDone, Image: "swapped"},
 			wantCalls:  1,
+			wantFace:   "anna",
+			wantImage:  "swapped",
+			wantStatus: FaceSwapDone,
+		},
+		{
+			name:      "LoRA of the base under name, the face from another card: face_swap_name wins",
+			sdURL:     "http://192.168.1.10:7861",
+			person:    &PersonOverride{Name: "mar_moss", FaceSwap: true, FaceSwapName: "mar_z"},
+			swapRes:   &sd.FaceSwapResult{Status: sd.FaceSwapDone, Image: "swapped"},
+			wantCalls: 1, wantFace: "mar_z",
+			wantImage:  "swapped",
+			wantStatus: FaceSwapDone,
+		},
+		{
+			name:      "LoRA off, the face from face_swap_name",
+			sdURL:     "http://192.168.1.10:7861",
+			person:    &PersonOverride{Name: "mar_z", FaceSwap: true, FaceSwapName: "mar_z", Lora: LoraOff()},
+			swapRes:   &sd.FaceSwapResult{Status: sd.FaceSwapDone, Image: "swapped"},
+			wantCalls: 1, wantFace: "mar_z",
 			wantImage:  "swapped",
 			wantStatus: FaceSwapDone,
 		},
@@ -104,7 +124,11 @@ func TestGenerateImage_FaceSwap(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, calls, tt.wantCalls)
 			if tt.wantCalls > 0 {
-				assert.Equal(t, faceSwapCall{"original", "anna", faceSwapBlend}, calls[0])
+				face := tt.wantFace
+				if face == "" {
+					face = "anna"
+				}
+				assert.Equal(t, faceSwapCall{"original", face, faceSwapBlend}, calls[0])
 			}
 			assert.Equal(t, tt.wantImage, res.Image)
 			assert.Equal(t, tt.wantStatus, res.FaceSwap)

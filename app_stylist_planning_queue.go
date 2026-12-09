@@ -102,7 +102,7 @@ func (a *App) suggestWithGeneration(gen *generation.Service, req stylist.Suggest
 	}
 	chat := stylist.WithPlanningProgress(llm.ForPlanningContext(gen.PlanningContext(), gen.LLM()), report)
 	stylist.ReportPlanningProgress(chat, stylist.PlanningProgress{Stage: "selecting"})
-	options, err := a.StylistShootOptions(req.Plan.Person)
+	options, err := a.stylistShootOptions(req.Plan.Person, req.LoraOff())
 	if err != nil {
 		return nil, err
 	}

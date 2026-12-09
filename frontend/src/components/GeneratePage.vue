@@ -13,7 +13,7 @@ import { parseLoras } from '../loraOverride.js'
 import { newCustomStep, customStepsPayload, customStepLoras } from '../customSteps.js'
 import { t } from '../i18n/index.js'
 import { fastGeneration, loadFastGeneration, saveFastGeneration, fastCacheFor, modelBaseFor } from '../fastMode.js'
-import { sameKey, peopleState, personOverride, peopleForStyle, peopleStyleBase, canFaceSwap, peopleGroups, groupLoraForBase, groupIdentity, groupHasLoraForBase, pipelinePerson, pipelineOverride, personKey, trainBaseLabel } from '../people.js'
+import { sameKey, peopleState, personOverride, peopleForStyle, peopleStyleBase, canFaceSwap, personApplyState, peopleGroups, groupLoraForBase, groupIdentity, groupHasLoraForBase, pipelinePerson, pipelineOverride, personKey, trainBaseLabel } from '../people.js'
 import { people, loadPeople } from '../peopleStore.js'
 import { isEffectType } from '../effectTypes.js'
 import { useGenerationProgress } from '../composables/useGenerationProgress.js'
@@ -173,10 +173,10 @@ const stepModels = computed(() => {
 
 const personGroups = computed(() => peopleGroups(people.value))
 
-const pipelineGroups = computed(() => personGroups.value.filter(g => pipelinePerson(modelCatalog.value, stepModels.value, g).available))
+const pipelineGroups = computed(() => personGroups.value.filter(g => pipelinePerson(modelCatalog.value, stepModels.value, g, faceSwapFeature.value).available))
 
 const peopleStatus = computed(() => {
-  if (!isPipeline.value) return peopleState(modelCatalog.value, genMode.value, selectedPreset.value, presetOverrides.value, people.value)
+  if (!isPipeline.value) return peopleState(modelCatalog.value, genMode.value, selectedPreset.value, presetOverrides.value, people.value, faceSwapFeature.value)
   if (!personGroups.value.length) return 'no_people'
   if (!stepModels.value.length) return 'no_pipeline'
   if (!Array.isArray(modelCatalog.value?.sd_models)) return 'no_catalog'
@@ -185,22 +185,30 @@ const peopleStatus = computed(() => {
 
 const showPeople = computed(() => !kidsModeActive.value && peopleStatus.value === 'ok')
 
-const stylePeople = computed(() => peopleForStyle(modelCatalog.value, selectedPreset.value, presetOverrides.value, people.value))
+const stylePeople = computed(() => peopleForStyle(modelCatalog.value, selectedPreset.value, presetOverrides.value, people.value, faceSwapFeature.value))
 
 const styleBase = computed(() => peopleStyleBase(modelCatalog.value, selectedPreset.value, presetOverrides.value))
 
+const faceOnlyLabel = (name, lora) => (lora ? name : t('people.face_only_option', { name }))
+
 const personOptions = computed(() => {
-  if (isPipeline.value) return pipelineGroups.value.map(g => ({ key: g.key, label: g.key, disabled: false }))
+  if (isPipeline.value) {
+    return pipelineGroups.value.map(g => {
+      const lora = pipelinePerson(modelCatalog.value, stepModels.value, g, faceSwapFeature.value).loras.some(Boolean)
+      return { key: g.key, label: faceOnlyLabel(g.key, lora), disabled: false }
+    })
+  }
   return personGroups.value.map(g => {
-    if (groupHasLoraForBase(g, styleBase.value)) return { key: g.key, label: g.key, disabled: false }
+    const lora = groupHasLoraForBase(g, styleBase.value)
+    if (lora || canFaceSwap(groupIdentity(g), faceSwapFeature.value)) return { key: g.key, label: faceOnlyLabel(g.key, lora), disabled: false }
     const label = t('people.no_lora_for_base', { name: g.key, base: trainBaseLabel(styleBase.value) })
-    return { key: g.key, label: groupIdentity(g) ? label + t('people.face_only_suffix') : label, disabled: !groupIdentity(g) }
+    return { key: g.key, label, disabled: true }
   })
 })
 
 const pickedGroup = computed(() => personGroups.value.find(g => g.key === selectedPerson.value) || null)
 
-const pipelineMissing = computed(() => (isPipeline.value && pickedGroup.value ? pipelinePerson(modelCatalog.value, stepModels.value, pickedGroup.value).missing : []))
+const pipelineMissing = computed(() => (isPipeline.value && pickedGroup.value ? pipelinePerson(modelCatalog.value, stepModels.value, pickedGroup.value, faceSwapFeature.value).missing : []))
 
 const peopleOffText = computed(() => t('people.off_' + peopleStatus.value, { base: styleBase.value }))
 
@@ -212,7 +220,7 @@ const fastUnsupported = computed(() => {
 
 const pickedPerson = computed(() => stylePeople.value.find(p => sameKey(personKey(p), selectedPerson.value)) || null)
 
-const pipelineSwap = computed(() => (pickedGroup.value ? pipelineOverride(modelCatalog.value, stepModels.value, pickedGroup.value, true) : null))
+const pipelineSwap = computed(() => (pickedGroup.value ? pipelineOverride(modelCatalog.value, stepModels.value, pickedGroup.value, true, true, faceSwapFeature.value) : null))
 
 const facePerson = computed(() => groupIdentity(pickedGroup.value) || pickedPerson.value)
 const canUseLora = computed(() => {
@@ -221,15 +229,68 @@ const canUseLora = computed(() => {
   return groupHasLoraForBase(pickedGroup.value, styleBase.value)
 })
 
-const showFaceSwap = computed(() => showPeople.value && (isPipeline.value ? !!(faceSwapFeature.value && pipelineSwap.value?.face_swap) : canFaceSwap(facePerson.value, faceSwapFeature.value)))
+const faceAvailable = computed(() => (isPipeline.value ? !!(faceSwapFeature.value && pipelineSwap.value?.face_swap) : canFaceSwap(facePerson.value, faceSwapFeature.value)))
+const showFaceSwap = computed(() => showPeople.value && faceAvailable.value)
 
-watch(selectedPerson, () => { faceSwapOn.value = false; usePersonLora.value = true })
+const loraApplied = computed(() => canUseLora.value && usePersonLora.value)
+const faceApplied = computed(() => showFaceSwap.value && faceSwapOn.value)
+const personApply = computed(() => personApplyState({ lora: loraApplied.value, face: faceApplied.value }))
+const personSubtitle = computed(() => {
+  if (!showPeople.value) return t('gen.sub_people_' + peopleStatus.value)
+  return pickedGroup.value ? t('gen.sub_people_' + personApply.value, { name: selectedPerson.value }) : t('gen.sub_people')
+})
+const personHint = computed(() => {
+  if (!pickedGroup.value) return { key: 'people.pick_none_hint', id: 'gen-person-hint' }
+  if (personApply.value === 'none') return { key: showFaceSwap.value ? 'people.not_applied_hint' : 'people.not_applied_no_face_hint', id: 'gen-person-warn', warn: true }
+  if (personApply.value === 'face' && !canUseLora.value) return { key: isPipeline.value ? 'people.no_lora_hint_pipeline' : 'people.no_lora_hint', id: 'gen-person-hint' }
+  if (loraApplied.value) return { key: isPipeline.value ? 'people.pick_hint_pipeline' : 'people.pick_hint', id: 'gen-person-hint' }
+  return null
+})
+
+let personRestoring = false
+let restoredPerson = null
+const personInputsReady = ref(false)
+const faceSwapStatusKnown = ref(false)
+const personInputsKnown = computed(() => people.value.length > 0 && Array.isArray(modelCatalog.value?.sd_models) && faceSwapStatusKnown.value)
+
+watch(selectedPerson, () => {
+  if (personRestoring) return
+  faceSwapOn.value = false
+  usePersonLora.value = true
+}, { flush: 'sync' })
 watch(showFaceSwap, v => { if (!v) faceSwapOn.value = false })
-watch(canUseLora, v => { if (!v) usePersonLora.value = true })
+
+function setPerson(name, useLora, faceSwap) {
+  personRestoring = true
+  selectedPerson.value = name
+  usePersonLora.value = useLora
+  faceSwapOn.value = faceSwap
+  personRestoring = false
+}
+
+function restorePerson(name, useLora, faceSwap) {
+  restoredPerson = { useLora, faceSwap }
+  setPerson(name, useLora, faceSwap)
+  applyRestoredPerson()
+}
+
+function applyRestoredPerson() {
+  if (!restoredPerson || !personInputsReady.value) return
+  const { useLora, faceSwap } = restoredPerson
+  restoredPerson = null
+  if (!personInputsKnown.value) return
+  const fits = personOptions.value.some(o => o.key === selectedPerson.value && !o.disabled)
+  setPerson(fits ? selectedPerson.value : '', fits ? useLora : true, fits && faceSwap && faceAvailable.value)
+}
+
+watch(personInputsReady, applyRestoredPerson)
 
 async function loadFaceSwapFeature() {
+  faceSwapStatusKnown.value = false
   try {
-    faceSwapFeature.value = (await api.faceSwapStatus()) === 'ok'
+    const status = await api.faceSwapStatus()
+    faceSwapFeature.value = status === 'ok'
+    faceSwapStatusKnown.value = status !== 'unreachable'
   } catch (e) {
     faceSwapFeature.value = false
   }
@@ -237,13 +298,13 @@ async function loadFaceSwapFeature() {
 
 function pipelinePersonFor() {
   if (!showPeople.value || !isPipeline.value || !pickedGroup.value) return {}
-  const person = pipelineOverride(modelCatalog.value, stepModels.value, pickedGroup.value, showFaceSwap.value && faceSwapOn.value, canUseLora.value && usePersonLora.value)
+  const person = pipelineOverride(modelCatalog.value, stepModels.value, pickedGroup.value, showFaceSwap.value && faceSwapOn.value, canUseLora.value && usePersonLora.value, faceSwapFeature.value)
   return person ? { person } : {}
 }
 
 function withPerson(ov) {
   if (!showPeople.value) return ov
-  const person = personOverride(modelCatalog.value, selectedPreset.value, ov, people.value, selectedPerson.value, showFaceSwap.value && faceSwapOn.value, canUseLora.value && usePersonLora.value)
+  const person = personOverride(modelCatalog.value, selectedPreset.value, ov, people.value, selectedPerson.value, showFaceSwap.value && faceSwapOn.value, canUseLora.value && usePersonLora.value, faceSwapFeature.value)
   return person ? { ...(ov || {}), person } : ov
 }
 
@@ -273,6 +334,7 @@ const { saveGenState, restoreGenState, persistGenState } = useGenStatePersistenc
   selectedTypeId, selectedPresetId, selectedCompoundPresetId, genMode, description, negative,
   extraPrompt, extraNegativePrompt, customSteps, selectedResolutionId, selectedHiresProfileId, genCount,
   presets, compoundPresets, genTypes, descs,
+  selectedPerson, usePersonLora, faceSwapOn, restorePerson,
 })
 
 const {
@@ -370,7 +432,7 @@ async function sendToSD() {
       })
     } else {
       const seedVal = parseSeedInput(seedInput.value)
-      result = await api.generateImage(selectedPresetId.value, extraPrompt.value, extraNegativePrompt.value, selectedResolutionId.value, selectedHiresProfileId.value, presetOverrides.value, seedVal)
+      result = await api.generateImage(selectedPresetId.value, extraPrompt.value, extraNegativePrompt.value, selectedResolutionId.value, selectedHiresProfileId.value, withPerson(presetOverrides.value), seedVal)
     }
     if (!result || !result.image) {
       error.value = t('generate.error_no_image')
@@ -717,11 +779,12 @@ async function confirmSavePipeline() {
 let offSessionAdded = () => {}
 
 onMounted(async () => {
-  loadPeople()
-  loadFaceSwapFeature()
+  const peopleLoaded = loadPeople()
+  const faceSwapLoaded = loadFaceSwapFeature()
   const isReset = props.resetting
   loadFastGeneration()
-  loadModelCatalog()
+  const catalogLoaded = loadModelCatalog()
+  Promise.allSettled([peopleLoaded, faceSwapLoaded, catalogLoaded]).then(() => { personInputsReady.value = true })
   await loadPresets()
   loadKidsMode()
   await loadSavedDescs()
@@ -765,7 +828,7 @@ onUnmounted(() => {
   offSessionAdded()
   document.removeEventListener('keydown', onKeydown)
   window.removeEventListener('resize', onResize)
-  persistGenState()
+  if (!props.resetting) persistGenState()
 })
 
 function onKeydown(e) {
@@ -969,7 +1032,7 @@ function onKeydown(e) {
 
           <div v-if="!kidsModeActive" class="card" :class="{ collapsed: openSection !== 'people', 'card-inactive': !showPeople }" data-testid="gen-person">
             <div class="card-header card-toggle" @click="setOpenSection('people')">
-              <span class="card-heading"><span class="card-num mono">04</span><span class="card-heading-text"><span class="card-title">{{ t('gen.section_people') }}</span><span class="card-subtitle">{{ showPeople ? t('gen.sub_people') : t('gen.sub_people_' + peopleStatus) }}</span></span></span>
+              <span class="card-heading"><span class="card-num mono">04</span><span class="card-heading-text"><span class="card-title">{{ t('gen.section_people') }}</span><span class="card-subtitle">{{ personSubtitle }}</span></span></span>
             </div>
             <div class="card-collapse" :class="{ collapsed: openSection !== 'people' }">
               <div class="card-body">
@@ -978,7 +1041,7 @@ function onKeydown(e) {
                     <option value="">{{ t('people.pick_none') }}</option>
                     <option v-for="o in personOptions" :key="o.key" :value="o.key" :disabled="o.disabled">{{ o.label }}</option>
                   </select>
-                  <div class="form-hint">{{ isPipeline ? t('people.pick_hint_pipeline') : t('people.pick_hint') }}</div>
+                  <div v-if="personHint" class="form-hint" :class="{ 'gen-person-warn': personHint.warn }" :data-testid="personHint.id">{{ t(personHint.key, { name: selectedPerson }) }}</div>
                   <div v-if="pipelineMissing.length" class="form-hint" data-testid="gen-person-missing">{{ t('people.pipeline_missing', { steps: pipelineMissing.join(', ') }) }}</div>
                   <label v-if="canUseLora" class="gen-face-swap" data-testid="gen-person-lora">
                     <input type="checkbox" v-model="usePersonLora" data-testid="gen-person-lora-input" />
@@ -988,8 +1051,8 @@ function onKeydown(e) {
                     <input type="checkbox" v-model="faceSwapOn" data-testid="gen-face-swap-input" />
                     {{ t('people.face_swap') }}
                   </label>
-                  <div v-if="canUseLora && !usePersonLora" class="form-hint" data-testid="gen-person-lora-off">{{ t('people.use_lora_off_hint') }}</div>
-                  <div v-if="showFaceSwap" class="form-hint">{{ t('people.face_swap_hint') }}</div>
+                  <div v-if="canUseLora && !usePersonLora && faceApplied" class="form-hint" data-testid="gen-person-lora-off">{{ t('people.use_lora_off_hint') }}</div>
+                  <div v-if="faceApplied" class="form-hint" data-testid="gen-person-swap-hint">{{ t('people.face_swap_hint') }}</div>
                 </div>
                 <div v-else class="form-hint" data-testid="gen-person-off">{{ peopleOffText }}</div>
               </div>
@@ -1084,6 +1147,7 @@ function onKeydown(e) {
 <style scoped>
 .generate-image-area { position: relative; }
 .gen-face-swap { display: flex; align-items: center; gap: 6px; margin-top: 8px; cursor: pointer; }
+.gen-person-warn { color: var(--warning); }
 
 .card-collapse.collapsed {
   grid-template-rows: 0fr;

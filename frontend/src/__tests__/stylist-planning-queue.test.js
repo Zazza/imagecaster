@@ -139,6 +139,31 @@ it('submits untranslated mixed constraints and a restorable object snapshot with
   expect(App.StylistTranslateRu).not.toHaveBeenCalled()
 })
 
+it('tells the planner whether the person’s LoRA is applied, so a locked style off the LoRA bases is accepted', async () => {
+  await pageWithOldPlan()
+  state.form.planningMode = 'auto'
+  state.form.useLora = false
+  state.form.targetLocked = true
+  state.form.target = 'preset:777'
+  void state.suggestPlan()
+  await drain()
+  expect(enqueue).toHaveBeenCalledOnce()
+  expect(enqueue.mock.calls[0][0].suggest).toMatchObject({ use_lora: false, target: 'preset:777' })
+
+  resetStylistPlan()
+  state = useStylistPlan()
+  await pageWithOldPlan()
+  state.form.planningMode = 'auto'
+  state.form.targetLocked = true
+  state.form.target = 'preset:777'
+  void state.suggestPlan()
+  await drain()
+  const calls = enqueue.mock.calls
+  expect(calls).toHaveLength(2)
+  expect(calls[1][0].suggest).toMatchObject({ use_lora: true })
+  expect(App.StylistPlan).not.toHaveBeenCalled()
+})
+
 it('shows waiting, planning, and pause honestly, and cancels only on an explicit click', async () => {
   const page = await pageWithOldPlan()
   await start()

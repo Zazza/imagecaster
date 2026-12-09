@@ -305,11 +305,35 @@ var framingProse = map[string]string{
 }
 
 func FramePrompt(base, lora, appearance string, s Series, sh Shot) string {
-	return framePrompt(base, lora, appearance, s, sh, false)
+	return framePrompt(base, lora, appearance, s, sh, false, Prose(base))
 }
 
 func StyledFramePrompt(base, lora, appearance string, s Series, sh Shot) string {
-	return framePrompt(base, lora, appearance, s, sh, true)
+	return framePrompt(base, lora, appearance, s, sh, true, Prose(base))
+}
+
+func StyledFramePromptFor(base, stylePrompt, lora, appearance string, s Series, sh Shot) string {
+	return framePrompt(base, lora, appearance, s, sh, true, StylePromptIsProse(stylePrompt))
+}
+
+var styleTagGrammar = regexp.MustCompile(`(?i)\bBREAK\b|[{}]|\([^(){}]*:\s*[0-9.]+\s*\)`)
+var styleSentenceEnd = regexp.MustCompile(`[.!?](?:\s|$)`)
+
+func StylePromptIsProse(stylePrompt string) bool {
+	text := strings.TrimSpace(stylePrompt)
+	if text == "" || styleTagGrammar.MatchString(text) {
+		return false
+	}
+	sentences := make([]string, 0, 4)
+	for _, s := range styleSentenceEnd.Split(text, -1) {
+		if s = strings.TrimSpace(s); s != "" {
+			sentences = append(sentences, s)
+		}
+	}
+	if len(sentences) < 2 || len(styleSentenceEnd.FindAllString(text, -1)) < 2 {
+		return false
+	}
+	return len(strings.Fields(sentences[0])) >= 4
 }
 
 var framingStyled = map[string]string{
@@ -319,7 +343,7 @@ var framingStyled = map[string]string{
 	"full":  "full body",
 }
 
-func framePrompt(base, lora, appearance string, s Series, sh Shot, styled bool) string {
+func framePrompt(base, lora, appearance string, s Series, sh Shot, styled, prose bool) string {
 	if s.Direction != "" {
 		sh.Prompt = strings.TrimSpace(sh.Prompt + ". " + s.Direction)
 	}
@@ -334,12 +358,12 @@ func framePrompt(base, lora, appearance string, s Series, sh Shot, styled bool) 
 		if !styled {
 			kind = "photograph"
 		}
-		if Prose(base) {
+		if prose {
 			return composeProse(lora, subjectAs(kind, framingProse[sh.Framing], appearance, sh.Prompt), details, s.Background, "")
 		}
 		return composeTags(lora, []string{framingStyled[sh.Framing], sh.Prompt, appearance, outfit, s.Hair, s.Makeup}, s.Background, "")
 	}
-	if Prose(base) {
+	if prose {
 		return ComposeProse(lora, Subject(framingProse[sh.Framing], appearance, sh.Prompt), details, s.Background)
 	}
 	return ComposePrompt(lora, []string{framingLead[sh.Framing], sh.Prompt, appearance, outfit, s.Hair, s.Makeup}, s.Background)

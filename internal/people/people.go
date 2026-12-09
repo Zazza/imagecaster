@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -21,11 +22,12 @@ const (
 )
 
 var (
-	ErrNotLocal      = errors.New("сервер не в локальной сети: фото людей отправляются только на локальный сервер")
-	ErrPhotoCount    = errors.New("в папке должно быть от 10 до 100 фото (jpg, png, webp)")
-	ErrIdentityCount = errors.New("в папке должно быть от 5 до 100 фото (jpg, png, webp)")
-	ErrTooFewFaces   = errors.New("на фото мало чётко видных лиц: нужно хотя бы несколько фото, где лицо крупно и смотрит в камеру")
-	ErrNoFaceModels  = errors.New("на сервере не установлены модели подмены лица: скачайте их в каталоге, раздел «Подмена лица»")
+	ErrNotLocal           = errors.New("сервер не в локальной сети: фото людей отправляются только на локальный сервер")
+	ErrPhotoCount         = errors.New("в папке должно быть от 10 до 100 фото (jpg, png, webp)")
+	ErrIdentityCount      = errors.New("в папке должно быть от 5 до 100 фото (jpg, png, webp)")
+	ErrIdentityFilesCount = fmt.Errorf("выберите от %d до %d фото (jpg, png, webp)", MinIdentityPhotos, MaxPhotos)
+	ErrTooFewFaces        = errors.New("на фото мало чётко видных лиц: нужно хотя бы несколько фото, где лицо крупно и смотрит в камеру")
+	ErrNoFaceModels       = errors.New("на сервере не установлены модели подмены лица: скачайте их в каталоге, раздел «Подмена лица»")
 )
 
 var photoExts = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp": true}
@@ -81,6 +83,19 @@ func listPhotos(dir string) ([]string, error) {
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+func photoFiles(files []string) []string {
+	var out []string
+	for _, f := range files {
+		info, err := os.Lstat(f)
+		if err != nil || !info.Mode().IsRegular() || !photoExts[strings.ToLower(filepath.Ext(f))] {
+			continue
+		}
+		out = append(out, f)
+	}
+	sort.Strings(out)
+	return slices.Compact(out)
 }
 
 func (s *Service) local() bool {
@@ -167,6 +182,21 @@ func (s *Service) AddIdentity(ctx context.Context, folder, name string) (*server
 	if len(photos) < MinIdentityPhotos || len(photos) > MaxPhotos {
 		return nil, fmt.Errorf("%w: найдено %d", ErrIdentityCount, len(photos))
 	}
+	return s.uploadIdentity(ctx, name, photos)
+}
+
+func (s *Service) AddIdentityFiles(ctx context.Context, files []string, name string) (*serverclient.Person, error) {
+	if !s.local() {
+		return nil, ErrNotLocal
+	}
+	photos := photoFiles(files)
+	if len(photos) < MinIdentityPhotos || len(photos) > MaxPhotos {
+		return nil, fmt.Errorf("%w: подходящих фото %d", ErrIdentityFilesCount, len(photos))
+	}
+	return s.uploadIdentity(ctx, name, photos)
+}
+
+func (s *Service) uploadIdentity(ctx context.Context, name string, photos []string) (*serverclient.Person, error) {
 	p, err := s.api.UploadIdentity(ctx, name, photos)
 	var apiErr *serverclient.TrainAPIError
 	if errors.As(err, &apiErr) {

@@ -32,6 +32,8 @@ var AllowedSettings = map[string]bool{
 	"gen_mode": true, "gen_compound_preset_id": true,
 	"gen_custom_steps":  true,
 	"gen_resolution_id": true, "gen_hires_profile_id": true,
+	"gen_count": true, "gen_desc_id": true,
+	"gen_person": true, "gen_person_lora": true, "gen_face_swap": true,
 	"batch_preset_id": true, "batch_compound_preset_id": true, "batch_mode": true,
 	"batch_prompt": true, "batch_negative": true, "batch_count": true, "batch_output_folder": true,
 	"batch_resolution_id": true, "batch_hires_profile_id": true,

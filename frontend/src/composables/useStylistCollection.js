@@ -87,6 +87,7 @@ export function useStylistCollection() {
         frameSize: shoot.size || 'normal', faceSwap: !!shoot.face_swap, facePass: !!shoot.face_pass,
         seed: shoot.seed == null ? '' : String(shoot.seed), overrides: shoot.overrides || null,
         targetLocked: !!result.request?.suggest?.target,
+        ...(shoot.no_lora === undefined ? {} : { useLora: !shoot.no_lora }),
       })
       if (Number.isFinite(shoot.face_restore_blend)) plan.form.faceRestoreBlend = shoot.face_restore_blend
       plan.form.planningMode = Object.entries(source.aspects || {}).some(([key, aspect]) => aspect.mode !== 'auto' && !(key === 'outfit' && source.garment && aspect.mode === 'keep')) ? 'mixed' : 'auto'
@@ -134,7 +135,7 @@ export function useStylistCollection() {
       const value = Number(count.value)
       if (!Number.isInteger(value) || value < 1 || value > COLLECTION_COUNT_MAX || !Number.isInteger(snapshot.frames) || snapshot.frames < 1 || snapshot.frames > FRAMES_MAX) throw new Error(t('collection.invalid_count'))
       const source = snapshot.planningMode === 'auto' ? { ...snapshot, aspects: defaultAspects() } : snapshot
-      const suggest = { plan: buildPlanRequest(source), target: snapshot.targetLocked ? snapshot.target : '', garment_outfit: snapshot.garmentOutfit }
+      const suggest = { plan: buildPlanRequest(source), target: snapshot.targetLocked ? snapshot.target : '', garment_outfit: snapshot.garmentOutfit, use_lora: !!snapshot.useLora }
       const shoot = {
         person: person || snapshot.person, appearance: snapshot.appearance,
         garment: snapshot.garment, garment_outfit: snapshot.garment ? await garmentOutfitEnglish(snapshot.garmentOutfit) : '',

@@ -42,18 +42,26 @@ export const appDefaults = {
 
 export const appExportNames = Object.keys(actual).filter(name => typeof actual[name] === 'function')
 
+const bindingsNotGeneratedYet = {
+  PickFacePhotos: () => [],
+  AddPersonIdentityFiles: () => null,
+}
+
+const defaults = { ...bindingsNotGeneratedYet, ...appDefaults }
+const mockExportNames = [...new Set([...appExportNames, ...Object.keys(bindingsNotGeneratedYet)])]
+
 for (const name of Object.keys(appDefaults)) {
   if (!appExportNames.includes(name)) throw new Error(`appDefaults: "${name}" is not exported by App.js`)
 }
 
 export function createAppMock(overrides = {}) {
   const mock = {}
-  for (const name of appExportNames) {
-    const value = appDefaults[name]
+  for (const name of mockExportNames) {
+    const value = defaults[name]
     mock[name] = vi.fn(() => Promise.resolve(value ? value() : undefined))
   }
   for (const [name, fn] of Object.entries(overrides)) {
-    if (!appExportNames.includes(name)) throw new Error(`createAppMock: "${name}" is not exported by App.js`)
+    if (!mockExportNames.includes(name)) throw new Error(`createAppMock: "${name}" is not exported by App.js`)
     mock[name] = fn
   }
   return mock

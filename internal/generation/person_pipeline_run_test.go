@@ -82,7 +82,7 @@ func TestModelBase_StylistModels(t *testing.T) {
 
 func TestGenerateCompoundImage_PersonPerStep(t *testing.T) {
 	t.Parallel()
-	natasha := map[string]string{"Z-Image": "nat_z", "Flux.1": "nat_f1"}
+	marina := map[string]string{"Z-Image": "mar_z", "Flux.1": "mar_f1"}
 	tests := []struct {
 		name        string
 		person      *PersonOverride
@@ -94,17 +94,17 @@ func TestGenerateCompoundImage_PersonPerStep(t *testing.T) {
 	}{
 		{
 			name:        "loras per base, swap once after last step",
-			person:      &PersonOverride{Name: "Наташа", Loras: natasha, FaceSwap: true, FaceSwapName: "nat_z"},
-			wantLoras:   []map[string]string{{"nat_z": "1"}, {"film": "0.55"}, {"grain": "0.3", "nat_f1": "1"}},
-			wantSwaps:   []faceSwapCall{{img: "img-s3", person: "nat_z", blend: faceSwapBlend}},
+			person:      &PersonOverride{Name: "Марина", Loras: marina, FaceSwap: true, FaceSwapName: "mar_z"},
+			wantLoras:   []map[string]string{{"mar_z": "1"}, {"film": "0.55"}, {"grain": "0.3", "mar_f1": "1"}},
+			wantSwaps:   []faceSwapCall{{img: "img-s3", person: "mar_z", blend: faceSwapBlend}},
 			wantEvents:  []string{"step", "step", "step", "swap"},
 			wantImage:   "img-swapped",
 			wantSwapRes: FaceSwapDone,
 		},
 		{
 			name:       "loras per base, no swap without flag",
-			person:     &PersonOverride{Name: "Наташа", Loras: natasha, FaceSwapName: "nat_z"},
-			wantLoras:  []map[string]string{{"nat_z": "1"}, {"film": "0.55"}, {"grain": "0.3", "nat_f1": "1"}},
+			person:     &PersonOverride{Name: "Марина", Loras: marina, FaceSwapName: "mar_z"},
+			wantLoras:  []map[string]string{{"mar_z": "1"}, {"film": "0.55"}, {"grain": "0.3", "mar_f1": "1"}},
 			wantEvents: []string{"step", "step", "step"},
 			wantImage:  "img-s3",
 		},
@@ -125,9 +125,9 @@ func TestGenerateCompoundImage_PersonPerStep(t *testing.T) {
 		},
 		{
 			name:        "lora off wins over a filled lora map",
-			person:      &PersonOverride{Name: "nat_z", Loras: natasha, FaceSwap: true, FaceSwapName: "nat_z", Lora: LoraOff()},
+			person:      &PersonOverride{Name: "mar_z", Loras: marina, FaceSwap: true, FaceSwapName: "mar_z", Lora: LoraOff()},
 			wantLoras:   []map[string]string{{}, {"film": "0.55"}, {"grain": "0.3"}},
-			wantSwaps:   []faceSwapCall{{img: "img-s3", person: "nat_z", blend: faceSwapBlend}},
+			wantSwaps:   []faceSwapCall{{img: "img-s3", person: "mar_z", blend: faceSwapBlend}},
 			wantEvents:  []string{"step", "step", "step", "swap"},
 			wantImage:   "img-swapped",
 			wantSwapRes: FaceSwapDone,

@@ -194,3 +194,36 @@ it('drops old target overrides for automatic selection and keeps them for a lock
   await collection.start(false, 'Example')
   expect(start.mock.calls[1][0].shoot.overrides).toEqual({ steps: 35, width: 768 })
 })
+
+it('tells collection planning whether the person’s LoRA is applied, as the ordinary plan does', async () => {
+  const start = vi.spyOn(api, 'stylistCollectionStart').mockResolvedValue({ ...draft(), status: 'planning' })
+  plan.form.targetLocked = true
+  plan.form.target = 'preset:777'
+  plan.form.useLora = false
+  await collection.start(false, 'Example', true)
+  expect(start.mock.calls[0][0].suggest).toMatchObject({ use_lora: false, target: 'preset:777' })
+  expect(start.mock.calls[0][0].shoot).toMatchObject({ no_lora: true })
+  collection.collection.value.status = 'ready'
+  plan.form.useLora = true
+  await collection.start(false, 'Example')
+  expect(start.mock.calls[1][0].suggest).toMatchObject({ use_lora: true })
+})
+
+it('restores the switched-off LoRA checkbox from the saved collection; without the field the checkbox stays as it is', async () => {
+  const saved = draft()
+  saved.request.shoot = { no_lora: true }
+  api.stylistCollectionGet.mockResolvedValue(saved)
+  await collection.restore()
+  expect(plan.form.useLora).toBe(false)
+  plan.form.useLora = false
+  const applied = draft()
+  applied.request.shoot = { no_lora: false }
+  api.stylistCollectionGet.mockResolvedValue(applied)
+  await collection.restore()
+  expect(plan.form.useLora).toBe(true)
+  const older = draft()
+  api.stylistCollectionGet.mockResolvedValue(older)
+  plan.form.useLora = false
+  await collection.restore()
+  expect(plan.form.useLora).toBe(false)
+})

@@ -5,7 +5,7 @@ import { StylistPresets, ListPeople, FaceSwapStatus, StylistAppearance, GetQueue
 import { setLocale, t } from '../i18n/index.js'
 import { settle } from './helpers/index.js'
 import { loadPeople } from '../peopleStore.js'
-import { resetStylistPlan, useStylistPlan } from '../composables/useStylistPlan.js'
+import { resetStylistPlan, useStylistPlan, stylistPeople } from '../composables/useStylistPlan.js'
 import StylistPage from '../components/StylistPage.vue'
 
 enableAutoUnmount(afterEach)
@@ -96,5 +96,20 @@ describe('Stylist: link to «Люди»', () => {
     expect(add.text()).toBe(t('stylist.add_person'))
     await add.trigger('click')
     expect(w.emitted('navigate')).toEqual([[{ page: 'people' }]])
+  })
+})
+
+describe('stylistPeople: face swap availability', () => {
+  const FACE_ONLY = { name: 'face_only', base: 'Z-Image', lora: '', display_name: 'Женя', gender: 'woman', identity: true }
+  const ANNA = { name: 'anna', base: 'Z-Image', lora: 'anna', display_name: 'Аня', gender: 'woman', identity: false }
+
+  it('by default and with the swap on: people with a LoRA and people with a face only', () => {
+    expect(stylistPeople([FACE_ONLY, ANNA]).map(p => p.name)).toEqual(['face_only', 'anna'])
+    expect(stylistPeople([FACE_ONLY, ANNA], false).map(p => p.name)).toEqual(['face_only', 'anna'])
+  })
+
+  it('no swap on the server: people with a face only are not offered', () => {
+    expect(stylistPeople([FACE_ONLY, ANNA], true).map(p => p.name)).toEqual(['anna'])
+    expect(stylistPeople([FACE_ONLY], true)).toEqual([])
   })
 })

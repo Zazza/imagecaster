@@ -21,6 +21,14 @@ const (
 )
 
 func BuildShootOptions(all []serverclient.Person, person string, presets []preset.Preset, compounds []preset.CompoundPreset, models []sd.SDModel, loras []sd.LoRA) ([]ShootOption, error) {
+	return buildShootOptions(all, person, presets, compounds, models, loras, false)
+}
+
+func BuildShootOptionsNoLora(all []serverclient.Person, person string, presets []preset.Preset, compounds []preset.CompoundPreset, models []sd.SDModel, loras []sd.LoRA) ([]ShootOption, error) {
+	return buildShootOptions(all, person, presets, compounds, models, loras, true)
+}
+
+func buildShootOptions(all []serverclient.Person, person string, presets []preset.Preset, compounds []preset.CompoundPreset, models []sd.SDModel, loras []sd.LoRA, loraOff bool) ([]ShootOption, error) {
 	key, ok := people.Find(all, person)
 	if !ok {
 		return nil, errors.New("человек не найден на сервере")
@@ -34,13 +42,29 @@ func BuildShootOptions(all []serverclient.Person, person string, presets []prese
 	for _, l := range loras {
 		availableLoras[strings.TrimSuffix(l.Name, ".safetensors")] = true
 	}
+	hasFace := false
 	for _, p := range all {
-		if strings.EqualFold(people.Key(p), key) && p.Lora != "" {
+		if !strings.EqualFold(people.Key(p), key) {
+			continue
+		}
+		if p.Identity {
+			hasFace = true
+		}
+		if p.Lora != "" {
 			if _, supported := Models[people.BaseOf(p)]; supported {
 				compatible[people.BaseOf(p)] = true
 				availableLoras[strings.TrimSuffix(p.Lora, ".safetensors")] = true
 				availableLoras[strings.TrimSuffix(p.Name, ".safetensors")] = true
 			}
+		}
+	}
+	noLora := hasFace && (loraOff || len(compatible) == 0)
+	if !hasFace && len(compatible) == 0 {
+		return nil, errors.New("у человека нет ни LoRA, ни лица для подмены — обучите LoRA или добавьте лицо на странице «Люди»")
+	}
+	if noLora {
+		for base := range Models {
+			compatible[base] = true
 		}
 	}
 	modelBase := func(name string) string {
@@ -98,7 +122,8 @@ func BuildShootOptions(all []serverclient.Person, person string, presets []prese
 		}
 	}
 	for _, p := range presets {
-		if p.ID <= 0 || p.PresetType == "post" || strings.HasPrefix(p.PresetType, "post_") || !compatible[modelBase(p.ModelName)] || !installed(p.ModelName) || !lorasInstalled(p.Loras) {
+		fitsBase := noLora || compatible[modelBase(p.ModelName)]
+		if p.ID <= 0 || p.PresetType == "post" || strings.HasPrefix(p.PresetType, "post_") || !fitsBase || !installed(p.ModelName) || !lorasInstalled(p.Loras) {
 			continue
 		}
 		out = append(out, ShootOption{ID: fmt.Sprintf("preset:%d", p.ID), Name: p.Name, Model: p.ModelName, ModelDescription: modelDescription(p.ModelName), Category: shootPresetCategory(p.PresetType), Profile: shootPhotoProfile(p.PresetType, p.Tags), Description: shootDescription(strings.Join([]string{p.Name, p.Tags, p.Prompt}, ". "))})
@@ -130,7 +155,7 @@ func BuildShootOptions(all []serverclient.Person, person string, presets []prese
 				valid = false
 				break
 			}
-			if compatible[modelBase(p.ModelName)] {
+			if compatible[modelBase(p.ModelName)] || noLora {
 				personStep = true
 			}
 		}

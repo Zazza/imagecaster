@@ -155,6 +155,7 @@ type shootPlan struct {
 	name     string
 	person   serverclient.Person
 	useLora  bool
+	base     string
 	m        shootModel
 	shots    []string
 	prompts  []string
@@ -226,9 +227,12 @@ func planShoot(people StylistPeople, eng StylistEngine, args map[string]any, pip
 	}
 	plan := &shootPlan{
 		label: label, pipeline: tgt.pipeline, pipeName: tgt.name, loras: tgt.loras, swapName: tgt.swap, useLora: useLora,
-		name: person.Name, person: person, m: m, shots: shots, seed: optInt(args, "seed"),
+		name: person.Name, person: person, base: person.Base, m: m, shots: shots, seed: optInt(args, "seed"),
 		garment: garment, ge: ge, outfit: strings.TrimSpace(look.Outfit), refineOn: optBool(args, "face_pass", false),
 		faceSwap: optBool(args, "face_swap", false), w: shootWidth, h: shootHeight,
+	}
+	if !useLora && tgt.pipeline == 0 && tgt.base != "" {
+		plan.base = tgt.base
 	}
 	if strings.EqualFold(strings.TrimSpace(argString(args, "orientation")), "landscape") {
 		plan.w, plan.h = shootHeight, shootWidth
@@ -470,7 +474,7 @@ func stylistShoot(people StylistPeople, shooter StylistShooter, sessions AppSess
 	}
 	res := map[string]any{
 		"person":   plan.name,
-		"base":     plan.person.Base,
+		"base":     plan.base,
 		"model":    plan.m.Model,
 		"variants": variants,
 	}
@@ -663,6 +667,12 @@ func shootTarget(all []serverclient.Person, name, base string, pipeline int64, p
 	if !useLora && base != "" {
 		if _, ok := shootModels[base]; ok {
 			return pickShootCard(mine, key, supported), key, shootPipeTarget{base: base}, nil
+		}
+	}
+	if !useLora && len(mine) == 1 {
+		b := people.BaseOf(mine[0])
+		if _, ok := shootModels[b]; ok {
+			return pickShootCard(mine, key, supported), key, shootPipeTarget{base: b}, nil
 		}
 	}
 	bases := make([]string, 0, len(mine))

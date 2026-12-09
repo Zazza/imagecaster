@@ -8,6 +8,10 @@ import (
 )
 
 func (a *App) StylistShootOptions(person string) ([]stylist.ShootOption, error) {
+	return a.stylistShootOptions(person, false)
+}
+
+func (a *App) stylistShootOptions(person string, loraOff bool) ([]stylist.ShootOption, error) {
 	if a.presets == nil || a.serverClient == nil || a.sd == nil {
 		return nil, errors.New("сервисы автоподбора недоступны")
 	}
@@ -31,6 +35,9 @@ func (a *App) StylistShootOptions(person string) ([]stylist.ShootOption, error) 
 	if err != nil {
 		return nil, err
 	}
+	if loraOff {
+		return stylist.BuildShootOptionsNoLora(all, person, presets, compounds, models, loras)
+	}
 	return stylist.BuildShootOptions(all, person, presets, compounds, models, loras)
 }
 
@@ -38,7 +45,7 @@ func (a *App) StylistSuggest(req stylist.SuggestRequest) (*stylist.SuggestResult
 	if llmNotLocal(a.config) {
 		return nil, errors.New("автоподбор доступен только с локальным ИИ")
 	}
-	options, err := a.StylistShootOptions(req.Plan.Person)
+	options, err := a.stylistShootOptions(req.Plan.Person, req.LoraOff())
 	if err != nil {
 		return nil, err
 	}
