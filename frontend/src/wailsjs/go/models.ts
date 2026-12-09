@@ -804,6 +804,7 @@ export namespace generation {
 	    wish: string;
 	    count: number;
 	    locale: string;
+	    hair_only?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new SourcePosePlanParams(source);
@@ -815,6 +816,7 @@ export namespace generation {
 	        this.wish = source["wish"];
 	        this.count = source["count"];
 	        this.locale = source["locale"];
+	        this.hair_only = source["hair_only"];
 	    }
 	}
 	export class UpscaleImageParams {
@@ -1611,6 +1613,8 @@ export namespace main {
 	export class StylistSourceShootRequest {
 	    person?: string;
 	    base?: string;
+	    no_lora?: boolean;
+	    hair_only?: boolean;
 	    face_swap?: boolean;
 	    image_base64: string;
 	    instructions: string[];
@@ -1624,6 +1628,8 @@ export namespace main {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.person = source["person"];
 	        this.base = source["base"];
+	        this.no_lora = source["no_lora"];
+	        this.hair_only = source["hair_only"];
 	        this.face_swap = source["face_swap"];
 	        this.image_base64 = source["image_base64"];
 	        this.instructions = source["instructions"];

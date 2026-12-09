@@ -21,6 +21,8 @@ import {stylist} from '../models';
 
 export function AddPersonIdentity(arg1:string,arg2:string):Promise<serverclient.Person>;
 
+export function AddPersonIdentityFiles(arg1:Array<string>,arg2:string):Promise<serverclient.Person>;
+
 export function AddPersonIdentityFromSet(arg1:string,arg2:string):Promise<serverclient.Person>;
 
 export function AnalyzeImage(arg1:string,arg2:string):Promise<string>;
@@ -262,6 +264,8 @@ export function PersonSetSummary():Promise<Array<people.SetSummary>>;
 export function PersonSetThumb(arg1:number):Promise<string>;
 
 export function PersonWithoutLoraStatus():Promise<string>;
+
+export function PickFacePhotos():Promise<Array<string>>;
 
 export function PickPeopleFolder():Promise<string>;
 

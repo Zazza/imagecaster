@@ -6,6 +6,10 @@ export function AddPersonIdentity(arg1, arg2) {
   return window['go']['main']['App']['AddPersonIdentity'](arg1, arg2);
 }
 
+export function AddPersonIdentityFiles(arg1, arg2) {
+  return window['go']['main']['App']['AddPersonIdentityFiles'](arg1, arg2);
+}
+
 export function AddPersonIdentityFromSet(arg1, arg2) {
   return window['go']['main']['App']['AddPersonIdentityFromSet'](arg1, arg2);
 }
@@ -488,6 +492,10 @@ export function PersonSetThumb(arg1) {
 
 export function PersonWithoutLoraStatus() {
   return window['go']['main']['App']['PersonWithoutLoraStatus']();
+}
+
+export function PickFacePhotos() {
+  return window['go']['main']['App']['PickFacePhotos']();
 }
 
 export function PickPeopleFolder() {
