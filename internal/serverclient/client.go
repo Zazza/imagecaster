@@ -315,6 +315,25 @@ func (c *Client) RestartProcess(name string) error {
 	return nil
 }
 
+func (c *Client) Install(key string) error {
+	if err := sanitizePathSegment(key); err != nil {
+		return err
+	}
+	resp, err := c.httpClient.Post(c.baseURL+"/api/server/install/"+key, "", nil)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		var errResp map[string]string
+		if err := json.NewDecoder(resp.Body).Decode(&errResp); err == nil {
+			return fmt.Errorf("install failed: %s", errResp["error"])
+		}
+		return fmt.Errorf("install failed: status %d", resp.StatusCode)
+	}
+	return nil
+}
+
 type ServerInfo struct {
 	Name     string   `json:"name"`
 	Version  string   `json:"version"`

@@ -38,7 +38,9 @@ const renameValue = ref('')
 const faceStatus = ref('')
 const faceReady = computed(() => faceStatus.value === 'ok')
 const identityBusy = ref('')
+const installing = ref(false)
 let timer = null
+let installTimer = null
 let closed = false
 
 const ACTIVE = ['queued', 'running']
@@ -86,6 +88,35 @@ function schedule() {
   clearTimeout(timer)
   timer = null
   if (!closed && activeJobs.value.length > 0) timer = setTimeout(refresh, 3000)
+}
+
+function pollInstall() {
+  clearTimeout(installTimer)
+  installTimer = null
+  if (closed || !installing.value) return
+  installTimer = setTimeout(async () => {
+    try {
+      status.value = await api.trainingStatus()
+      if (status.value === 'ok') installing.value = false
+    } catch (e) {
+      console.error('trainingStatus poll:', e)
+    }
+    pollInstall()
+  }, 2000)
+}
+
+async function installAitk() {
+  if (installing.value) return
+  error.value = ''
+  installing.value = true
+  try {
+    await api.installServerComponent('aitk')
+  } catch (e) {
+    installing.value = false
+    error.value = errorText(e)
+    return
+  }
+  pollInstall()
 }
 
 async function init() {
@@ -326,6 +357,7 @@ onMounted(init)
 onUnmounted(() => {
   closed = true
   clearTimeout(timer)
+  clearTimeout(installTimer)
 })
 </script>
 
@@ -334,7 +366,11 @@ onUnmounted(() => {
     <div class="page-header">
       <h1 class="page-title">{{ t('app.nav_people') }}</h1>
     </div>
-    <div v-if="status && status !== 'ok'" class="card people-note" data-testid="people-unavailable">{{ t('people.unavailable_' + status) }}</div>
+    <div v-if="status && status !== 'ok'" class="card people-note" data-testid="people-unavailable">
+      <span data-testid="people-unavailable-text">{{ t('people.unavailable_' + status) }}</span>
+      <button v-if="status === 'not_installed' && !installing" class="btn btn-sm btn-primary" data-testid="people-install-aitk" @click="installAitk">{{ t('people.install_aitk') }}</button>
+      <span v-else-if="status === 'not_installed' && installing" class="text-dim" data-testid="people-installing">{{ t('people.aitk_installing') }}</span>
+    </div>
     <div v-if="error" class="card people-error" data-testid="people-error">{{ error }}</div>
     <div v-if="holdIgnored" class="card people-note" data-testid="people-hold-ignored">{{ t('people.hold_ignored') }}</div>
 

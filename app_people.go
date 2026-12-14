@@ -50,6 +50,13 @@ func (a *App) TrainingStatus() string {
 	return "not_installed"
 }
 
+func (a *App) InstallServerComponent(key string) error {
+	if a.serverClient == nil || a.serverClient.GetBaseURL() == "" {
+		return errors.New("server not configured")
+	}
+	return a.serverClient.Install(key)
+}
+
 func (a *App) PickPeopleFolder() (string, error) {
 	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Папка с фото человека"})
 }

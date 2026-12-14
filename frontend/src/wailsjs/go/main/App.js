@@ -378,6 +378,10 @@ export function InstallPresetDeps(arg1) {
   return window['go']['main']['App']['InstallPresetDeps'](arg1);
 }
 
+export function InstallServerComponent(arg1) {
+  return window['go']['main']['App']['InstallServerComponent'](arg1);
+}
+
 export function InterruptGeneration() {
   return window['go']['main']['App']['InterruptGeneration']();
 }

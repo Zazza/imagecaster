@@ -2,8 +2,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, enableAutoUnmount } from '@vue/test-utils'
 
 import PeoplePage from '../components/PeoplePage.vue'
-import { TrainingStatus, ListTrainingJobs, ListPeople, CancelTraining, TrainPerson, PickPeopleFolder, TrainingBases } from '../wailsjs/go/main/App.js'
+import { TrainingStatus, ListTrainingJobs, ListPeople, CancelTraining, TrainPerson, PickPeopleFolder, TrainingBases, InstallServerComponent } from '../wailsjs/go/main/App.js'
 import { t } from '../i18n/index.js'
+import { en } from '../i18n/en.js'
+import { ru } from '../i18n/ru.js'
 import { settle } from './helpers/index.js'
 
 enableAutoUnmount(afterEach)
@@ -24,8 +26,9 @@ describe('people page', () => {
     TrainingStatus.mockImplementation(() => Promise.resolve(st))
     const w = mount(PeoplePage)
     await settle()
-    expect(w.find('[data-testid="people-unavailable"]').text()).toBe(t('people.unavailable_' + st))
+    expect(w.find('[data-testid="people-unavailable"]').text()).toContain(t('people.unavailable_' + st))
     expect(w.find('[data-testid="people-train"]').attributes('disabled')).toBeDefined()
+    expect(w.find('[data-testid="people-install-aitk"]').exists()).toBe(st === 'not_installed')
   })
 
   it('status ok: no hint', async () => {
@@ -58,6 +61,39 @@ describe('people page', () => {
     await w.find('[data-testid="people-train"]').trigger('click')
     await settle()
     expect(TrainPerson).toHaveBeenCalledWith('/photos/anna', 'anna', '', 'woman', 'Z-Image', false)
+  })
+
+  it('not_installed: Install click posts aitk install, shows progress and polls every 2 s until ok', async () => {
+    vi.useFakeTimers()
+    TrainingStatus.mockImplementation(() => Promise.resolve('not_installed'))
+    InstallServerComponent.mockImplementation(() => Promise.resolve())
+    const w = mount(PeoplePage)
+    await vi.advanceTimersByTimeAsync(0)
+    await w.find('[data-testid="people-install-aitk"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(InstallServerComponent).toHaveBeenCalledWith('aitk')
+    expect(w.find('[data-testid="people-install-aitk"]').exists()).toBe(false)
+    expect(w.find('[data-testid="people-installing"]').text()).toBe(t('people.aitk_installing'))
+    const polls = TrainingStatus.mock.calls.length
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(TrainingStatus.mock.calls.length).toBe(polls)
+    TrainingStatus.mockImplementation(() => Promise.resolve('ok'))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(w.find('[data-testid="people-unavailable"]').exists()).toBe(false)
+    expect(w.find('[data-testid="people-installing"]').exists()).toBe(false)
+    vi.useRealTimers()
+  })
+
+  it('install failure shows the server error and keeps the button', async () => {
+    TrainingStatus.mockImplementation(() => Promise.resolve('not_installed'))
+    InstallServerComponent.mockImplementation(() => Promise.reject(new Error('install failed: NVIDIA GPU not found')))
+    const w = mount(PeoplePage)
+    await settle()
+    await w.find('[data-testid="people-install-aitk"]').trigger('click')
+    await settle()
+    expect(w.find('[data-testid="people-install-aitk"]').exists()).toBe(true)
+    expect(w.find('[data-testid="people-installing"]').exists()).toBe(false)
+    expect(w.find('[data-testid="people-error"]').text()).toContain('NVIDIA GPU not found')
   })
 
   it('leaving the page while a poll is in flight stops polling', async () => {
@@ -153,5 +189,12 @@ describe('people page: training base', () => {
     const w = mount(PeoplePage)
     await settle()
     expect(w.find('[data-testid="people-item"]').text()).toContain('Z-Image')
+  })
+})
+
+describe('people i18n: AI Toolkit install', () => {
+  it.each(['people.unavailable_not_installed', 'people.install_aitk', 'people.aitk_installing'])('%s exists in en and ru', (key) => {
+    expect(typeof en[key], `en ${key}`).toBe('string')
+    expect(typeof ru[key], `ru ${key}`).toBe('string')
   })
 })
