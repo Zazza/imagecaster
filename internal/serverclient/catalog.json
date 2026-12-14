@@ -389,6 +389,37 @@
       ]
     },
     {
+      "name": "qwen-image-2.1-uncensored-omni",
+      "base": "Qwen-Image",
+      "category": "Versatile / Text in images",
+      "category_ru": "Универсальная / Текст на картинке",
+      "description": "Qwen-Image 2.1, uncensored variant, GGUF Q4: the same strong prompt following and readable text in images, without built-in content refusals. Downloads the text encoder, vision module and VAE",
+      "description_ru": "Qwen-Image 2.1, uncensored-вариант, GGUF Q4: то же точное следование промпту и читаемый текст на картинке, без встроенных отказов по контенту. Вместе с моделью скачиваются энкодер текста, модуль зрения и VAE",
+      "size_gb": 4.47,
+      "filename": "qwen-image-2.1-uncensored-omni-Q4_K_M.gguf",
+      "url": "https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/resolve/main/qwen-image-2.1-step90000-Q4_K_M.gguf",
+      "modules": [
+        {
+          "type": "text_encoder",
+          "filename": "Qwen3VL-8B-Instruct-Q4_K_M.gguf",
+          "url": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen3VL-8B-Instruct-Q4_K_M.gguf",
+          "size_gb": 5.0
+        },
+        {
+          "type": "vae",
+          "filename": "qwen_image_2.1_vae_bf16.safetensors",
+          "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors",
+          "size_gb": 0.68
+        },
+        {
+          "type": "text_encoder",
+          "filename": "mmproj-Qwen3VL-8B-Instruct-F16.gguf",
+          "url": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-8B-Instruct-F16.gguf",
+          "size_gb": 1.16
+        }
+      ]
+    },
+    {
       "name": "hidream_o1_image_dev_fp8_scaled",
       "base": "HiDream-O1",
       "category": "Art / Illustration",
@@ -812,6 +843,29 @@
           "filename": "flux1-dev-fp8.safetensors",
           "url": "https://huggingface.co/Comfy-Org/Flux-1-Dev/resolve/main/flux1-dev-fp8.safetensors",
           "size_gb": 17.25
+        }
+      ]
+    },
+    {
+      "base": "Qwen-Image",
+      "files": [
+        {
+          "type": "sd",
+          "filename": "qwen_image_2.1_int8_convrot.safetensors",
+          "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_int8_convrot.safetensors",
+          "size_gb": 7.26
+        },
+        {
+          "type": "text_encoder",
+          "filename": "qwen3vl_8b_int8_convrot.safetensors",
+          "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+          "size_gb": 9.35
+        },
+        {
+          "type": "vae",
+          "filename": "qwen_image_2.1_vae_bf16.safetensors",
+          "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors",
+          "size_gb": 0.68
         }
       ]
     }

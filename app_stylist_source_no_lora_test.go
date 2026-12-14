@@ -102,7 +102,7 @@ func TestSourcePersonNoLora_RequiresAFace(t *testing.T) {
 func TestSourcePersonNoLora_FaceOnUnsupportedModelIsAnErrorNotAPanic(t *testing.T) {
 	req := sourceTestRequest(t)
 	req.Person, req.NoLora = "Женя", true
-	all := []serverclient.Person{{Name: "test_woman_qwen", Base: "Qwen-Image", DisplayName: "Женя", Gender: "woman", Identity: true}}
+	all := []serverclient.Person{{Name: "test_woman_chroma", Base: "Chroma", DisplayName: "Женя", Gender: "woman", Identity: true}}
 	target, err := resolveSourcePerson(all, req)
 	require.Error(t, err, "no card on a model the Stylist can shoot")
 	assert.Nil(t, target)

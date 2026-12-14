@@ -284,17 +284,17 @@ describe('Stylist «Чем снимать» without the person\'s LoRA: everythi
     return w
   }
 
-  it('a person with a face only: five bare models, every style on any model, every workflow', async () => {
+  it('a person with a face only: six bare models, every style on any model, every workflow', async () => {
     const w = await mountWithLoRAOff([FACE_ONLY])
     expect(['base', 'preset', 'pipe'].every(k => w.find(tid('stylist-kind-' + k)).attributes('disabled') === undefined)).toBe(true)
-    expect(options(w)).toEqual(['Z-Image', 'Moss-Image', 'SDXL', 'Flux.2 Klein 4B', 'Flux.1 dev'])
+    expect(options(w)).toEqual(['Z-Image', 'Moss-Image', 'SDXL', 'Flux.2 Klein 4B', 'Flux.1 dev', 'Qwen-Image'])
     await pickKind(w, 'preset')
     expect(options(w)).toEqual(['Фото Z', 'Плёнка Moss', 'Джаггернаут', 'Кляйн', 'Qwen стиль'])
     await pickKind(w, 'pipe')
     expect(options(w)).toEqual(['Z → Moss', 'Klein → SDXL'])
   })
 
-  it('a style on a model outside the shoot table (Qwen-Image) goes into the job with the swap and without the LoRA', async () => {
+  it('a style on a model outside the shoot bases goes into the job with the swap and without the LoRA', async () => {
     const w = await mountWithLoRAOff([FACE_ONLY])
     await pickKind(w, 'preset')
     await w.find(tid('stylist-target')).setValue('preset:6')
@@ -307,9 +307,9 @@ describe('Stylist «Чем снимать» without the person\'s LoRA: everythi
     expect(req.base).toBeUndefined()
   })
 
-  it('a bare model outside the shoot table is still not offered: nothing to take the settings from', async () => {
+  it('Qwen-Image joined the shoot table: its bare model is offered without the LoRA', async () => {
     const w = await mountWithLoRAOff([FACE_ONLY])
-    expect(options(w).some(x => x.includes('Qwen'))).toBe(false)
+    expect(options(w)).toContain('Qwen-Image')
   })
 
   it('the LoRA on: still only the bases of the person\'s LoRA', async () => {
@@ -347,5 +347,37 @@ describe('Stylist «Чем снимать»: styles on models the catalog does n
     await settle()
     await pickKind(w, 'preset')
     expect(options(w)).not.toContain('Custom look')
+  })
+})
+
+describe('Stylist «Чем снимать»: a LoRA on Qwen-Image opens LoRA-on targets on the shoot bases', () => {
+  const MAR_QWEN = { name: 'mar_qwen', gender: 'woman', base: 'Qwen-Image', lora: 'mar_qwen', display_name: 'Марина' }
+
+  async function mountWithQwen(list) {
+    GetModelCatalog.mockImplementation(() => Promise.resolve({ sd_models: [
+      ...structuredClone(CATALOG.sd_models),
+      { name: 'qwen-image-2.1', base: 'Qwen-Image' },
+    ] }))
+    ListPresets.mockImplementation(() => Promise.resolve([...structuredClone(PRESETS), { id: 6, type_id: 10, name: 'Qwen стиль', preset_type: 'general', loras: '', model_name: 'qwen-image-2.1' }]))
+    await usePeople(list)
+    const w = mount(StylistPage)
+    await settle()
+    return w
+  }
+
+  it('a person with LoRAs on Z-Image and Qwen-Image: both shoot bases and their styles are listed', async () => {
+    const w = await mountWithQwen([{ ...MAR_Z, identity: true }, MAR_QWEN])
+    expect(options(w)).toEqual(['Z-Image', 'Qwen-Image'])
+    await pickKind(w, 'preset')
+    expect(options(w)).toEqual(['Фото Z', 'Qwen стиль'])
+  })
+
+  it('a LoRA trained only on Qwen-Image: the person is offered with her base and styles', async () => {
+    const w = await mountWithQwen([MAR_QWEN])
+    expect(w.find(tid('stylist-no-people')).exists()).toBe(false)
+    expect(w.find(tid('stylist-person')).exists()).toBe(true)
+    expect(options(w)).toEqual(['Qwen-Image'])
+    await pickKind(w, 'preset')
+    expect(options(w)).toEqual(['Qwen стиль'])
   })
 })

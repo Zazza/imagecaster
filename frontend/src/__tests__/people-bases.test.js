@@ -31,7 +31,7 @@ const names = (list) => list.map(p => p.name).sort()
 
 describe('TRAIN_BASES', () => {
   it('lists the training bases, no Chroma', () => {
-    expect([...TRAIN_BASES].sort()).toEqual(['Flux.1', 'Flux.2', 'Moss-Image', 'SDXL', 'Z-Image'])
+    expect([...TRAIN_BASES].sort()).toEqual(['Flux.1', 'Flux.2', 'Moss-Image', 'Qwen-Image', 'SDXL', 'Z-Image'])
     expect(TRAIN_BASES).not.toContain('Chroma')
   })
 })

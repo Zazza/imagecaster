@@ -1,6 +1,6 @@
 import { ref, reactive, computed, watch, nextTick } from 'vue'
 import { api } from '../api.js'
-import { TRAIN_BASES } from '../people.js'
+import { STYLIST_BASES } from '../people.js'
 import { parseSeedInput } from '../seed.js'
 import { locale, t } from '../i18n/index.js'
 import { planningProgress as readPlanningProgress } from '../planningProgress.js'
@@ -24,7 +24,7 @@ export function defaultAspects() {
 
 export function stylistPeople(list, swapOff = false) {
   if (!Array.isArray(list)) return []
-  return list.filter(p => (p?.lora || (!swapOff && p?.identity)) && TRAIN_BASES.includes(p.base))
+  return list.filter(p => (p?.lora || (!swapOff && p?.identity)) && STYLIST_BASES.includes(p.base))
 }
 
 export function clampFrames(v) {

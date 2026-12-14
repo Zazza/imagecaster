@@ -2,7 +2,7 @@ package promptutil
 
 import "strings"
 
-var proseBases = map[string]bool{"Z-Image": true, "Moss-Image": true, "Flux.1": true, "Flux.2": true}
+var proseBases = map[string]bool{"Z-Image": true, "Moss-Image": true, "Flux.1": true, "Flux.2": true, "Qwen-Image": true}
 
 func ProseBase(base string) bool {
 	return proseBases[base]

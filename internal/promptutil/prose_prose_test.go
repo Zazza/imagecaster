@@ -16,6 +16,7 @@ func TestProseBase(t *testing.T) {
 		{"Moss-Image", true},
 		{"Flux.1", true},
 		{"Flux.2", true},
+		{"Qwen-Image", true},
 		{"SDXL", false},
 		{"", false},
 		{"SD1.5", false},

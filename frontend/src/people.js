@@ -1,6 +1,8 @@
 import { modelBaseFor } from './fastMode.js'
 
-export const TRAIN_BASES = ['Z-Image', 'Moss-Image', 'SDXL', 'Flux.2', 'Flux.1']
+export const STYLIST_BASES = ['Z-Image', 'Moss-Image', 'SDXL', 'Flux.2', 'Flux.1', 'Qwen-Image']
+
+export const TRAIN_BASES = [...STYLIST_BASES]
 
 const BASE_LABELS = { 'Flux.2': 'Flux.2 Klein 4B', 'Flux.1': 'Flux.1 dev' }
 
@@ -177,7 +179,7 @@ export function failedTrainings(jobs, now = Date.now()) {
     .slice(0, 5)
 }
 
-const SEC_PER_STEP = { 'Z-Image': 2.3, 'Moss-Image': 2.06, SDXL: 0.63, 'Flux.2': 1.65 }
+const SEC_PER_STEP = { 'Z-Image': 2.3, 'Moss-Image': 2.06, SDXL: 0.63, 'Flux.2': 1.65, 'Qwen-Image': 1.92 }
 
 export function trainMinutes(base) {
   const s = SEC_PER_STEP[base || 'Z-Image']

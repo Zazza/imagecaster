@@ -143,7 +143,7 @@ func resolveShootTarget(all []serverclient.Person, pipes stylistPipelines, req S
 		}
 		m, ok := stylist.Models[base]
 		if !ok {
-			return nil, fmt.Errorf("модель %s без стиля — съёмка умеет только Z-Image, Moss-Image, SDXL, Flux.2 и Flux.1; выберите стиль на этой модели", base)
+			return nil, fmt.Errorf("модель %s без стиля — съёмка умеет только Z-Image, Moss-Image, SDXL, Flux.2, Flux.1 и Qwen-Image; выберите стиль на этой модели", base)
 		}
 		t := &shootTarget{person: pickShootPerson(mine, key, all), base: base, model: m.Model, promptBase: base, noLora: true}
 		if req.FaceSwap {
@@ -185,7 +185,7 @@ func resolveShootTarget(all []serverclient.Person, pipes stylistPipelines, req S
 	}
 	m, ok := stylist.Models[people.BaseOf(*picked)]
 	if !ok {
-		return nil, fmt.Errorf("LoRA %q обучена под %s — съёмка умеет только Z-Image, Moss-Image, SDXL, Flux.2 и Flux.1", picked.Name, picked.Base)
+		return nil, fmt.Errorf("LoRA %q обучена под %s — съёмка умеет только Z-Image, Moss-Image, SDXL, Flux.2, Flux.1 и Qwen-Image", picked.Name, picked.Base)
 	}
 	t := &shootTarget{person: *picked, base: people.BaseOf(*picked), model: m.Model, lora: picked.Lora}
 	t.promptBase = t.base
@@ -240,7 +240,7 @@ func presetShootTarget(all, mine []serverclient.Person, key string, pipes stylis
 		return t, nil
 	}
 	if _, ok := stylist.Models[b]; !ok {
-		return nil, fmt.Errorf("пресет «%s» на %s — съёмка умеет только Z-Image, Moss-Image, SDXL, Flux.2 и Flux.1", title, b)
+		return nil, fmt.Errorf("пресет «%s» на %s — съёмка умеет только Z-Image, Moss-Image, SDXL, Flux.2, Flux.1 и Qwen-Image", title, b)
 	}
 	var picked *serverclient.Person
 	for i := range mine {

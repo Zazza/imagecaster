@@ -363,13 +363,43 @@ func TestStylistShoot_AnyStyleOnAnyModelWithoutLora(t *testing.T) {
 	}
 
 	t.Run("a bare model outside the shoot table is still refused: nothing to take the settings from", func(t *testing.T) {
-		req := snReq("Женя", "Qwen-Image", 0, true)
+		req := snReq("Женя", "Chroma", 0, true)
 		req.NoLora = true
 		q := &spQueue{}
 		_, err := stylistShoot(context.Background(), faceOnly, snPipesAll(), q, false, req)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "стил")
 		assert.Empty(t, q.jobs)
+	})
+}
+
+func TestStylistShoot_QwenImageInTheShootTable(t *testing.T) {
+	qwenLora := spPeople{list: []serverclient.Person{snPerson("vera_test_qwen", "Qwen-Image", "Вера", false)}}
+
+	t.Run("a bare base frame goes through the shoot table", func(t *testing.T) {
+		req := snReq("Вера", "Qwen-Image", 0, false)
+		q := &spQueue{}
+		_, err := stylistShoot(context.Background(), qwenLora, snPipesAll(), q, false, req)
+		require.NoError(t, err, "the Qwen-Image LoRA target must be accepted")
+		require.Len(t, q.jobs, 1)
+		p := q.jobs[0].params
+		assert.Equal(t, "Qwen-Image", p.Base)
+		assert.Equal(t, stylist.Models["Qwen-Image"].Model, p.Model)
+		assert.Contains(t, p.Prompt, "<lora:vera_test_qwen:1>")
+		assert.Empty(t, p.PersonLora)
+	})
+
+	t.Run("the LoRA off still shoots the Qwen base", func(t *testing.T) {
+		req := snReq("Вера", "Qwen-Image", 0, false)
+		req.NoLora = true
+		q := &spQueue{}
+		_, err := stylistShoot(context.Background(), qwenLora, snPipesAll(), q, false, req)
+		require.NoError(t, err)
+		require.Len(t, q.jobs, 1)
+		p := q.jobs[0].params
+		assert.Equal(t, "Qwen-Image", p.Base)
+		assert.NotContains(t, p.Prompt, "<lora:")
+		assert.Empty(t, p.PersonLora)
 	})
 }
 

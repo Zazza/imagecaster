@@ -212,7 +212,7 @@ func TestBuildShootOptionsPersonWithoutLoRAOffersStylesOnAnyCatalogModel(t *test
 	assert.Contains(t, ids, "preset:3")
 	assert.NotContains(t, ids, "preset:4", "a style whose model is not installed")
 	assert.Contains(t, ids, "pipe:1", "a workflow through a model outside the shoot table")
-	assert.NotContains(t, ids, "base:Qwen-Image", "a bare model still needs the shoot table")
+	assert.Contains(t, ids, "base:Qwen-Image", "Qwen-Image is in the shoot table now")
 	assert.Contains(t, ids, "base:SDXL")
 }
 

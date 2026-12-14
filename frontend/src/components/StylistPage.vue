@@ -8,7 +8,7 @@ import { EventsOn } from '../wailsjs/runtime/runtime'
 import { api } from '../api.js'
 import { locale, t } from '../i18n/index.js'
 import { people } from '../peopleStore.js'
-import { canFaceSwap, trainBaseLabel, peopleGroups, groupBases, groupLoraForBase, groupIdentity, groupHasLora, pipelinePerson, pipelineOverride, TRAIN_BASES, hasLora } from '../people.js'
+import { canFaceSwap, trainBaseLabel, peopleGroups, groupBases, groupLoraForBase, groupIdentity, groupHasLora, pipelinePerson, pipelineOverride, STYLIST_BASES, hasLora } from '../people.js'
 import { usePresets } from '../composables/usePresets.js'
 import { b64Url } from '../imageDataUrl.js'
 import { readImageFile } from '../imageFile.js'
@@ -113,9 +113,9 @@ const presetBase = (p) => modelBaseFor(modelCatalog.value, p?.model_name || '')
 const targetsByKind = computed(() => {
   const out = { base: [], preset: [], pipe: [] }
   if (!group.value) return out
-  const loraBases = groupBases(group.value).filter(b => groupLoraForBase(group.value, b))
+  const loraBases = groupBases(group.value).filter(b => STYLIST_BASES.includes(b) && groupLoraForBase(group.value, b))
   const withLora = form.useLora && loraBases.length > 0
-  const bases = withLora ? loraBases : TRAIN_BASES.slice()
+  const bases = withLora ? loraBases : STYLIST_BASES.slice()
   out.base = bases.map(b => ({ id: 'base:' + b, label: trainBaseLabel(b) }))
   if (Array.isArray(modelCatalog.value?.sd_models)) {
     const fits = (base) => (withLora ? bases.includes(base) : true)

@@ -108,6 +108,11 @@ describe('stylistPeople: face swap availability', () => {
     expect(stylistPeople([FACE_ONLY, ANNA], false).map(p => p.name)).toEqual(['face_only', 'anna'])
   })
 
+  it('a LoRA trained only on a base outside the shoot table is not offered, Qwen-Image is in the shoot table', () => {
+    expect(stylistPeople([{ name: 'chroma_only', base: 'Chroma', lora: 'chroma_only' }])).toEqual([])
+    expect(stylistPeople([{ name: 'qwen_only', base: 'Qwen-Image', lora: 'qwen_only' }]).map(p => p.name)).toEqual(['qwen_only'])
+  })
+
   it('no swap on the server: people with a face only are not offered', () => {
     expect(stylistPeople([FACE_ONLY, ANNA], true).map(p => p.name)).toEqual(['anna'])
     expect(stylistPeople([FACE_ONLY], true)).toEqual([])

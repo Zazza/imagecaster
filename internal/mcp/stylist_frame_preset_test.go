@@ -96,7 +96,7 @@ func TestRunShootFrame_NoPresetSupport(t *testing.T) {
 
 func TestRunShootFrame_PresetOnAModelOutsideTheShootTable(t *testing.T) {
 	t.Parallel()
-	for _, base := range []string{"Qwen-Image", "Chroma", "Flux.3", "SD 1.5", "Pony/Illustrious"} {
+	for _, base := range []string{"Chroma", "Flux.3", "SD 1.5", "Pony/Illustrious"} {
 		t.Run(base, func(t *testing.T) {
 			t.Parallel()
 			sh := &presetShooter{}
@@ -131,7 +131,7 @@ func TestRunShootFrame_PresetOnAModelOutsideTheShootTable(t *testing.T) {
 	t.Run("a bare model outside the table is still refused", func(t *testing.T) {
 		t.Parallel()
 		p := sqFrameParams()
-		p.Base = "Qwen-Image"
+		p.Base = "Chroma"
 		_, err := runShootFrame(&presetShooter{}, &fakeSessions{}, &stubFaceEng{}, nil, p, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "стил")

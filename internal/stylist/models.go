@@ -22,6 +22,7 @@ var Models = map[string]Model{
 	"SDXL":       {Model: "juggernautXL_ragnarokBy", Sampler: "dpm++2m_sde", Steps: 30, CFG: 6, FaceDenoise: 0.5},
 	"Flux.2":     {Model: "flux-2-klein-4b", Sampler: "euler", Steps: 4, CFG: 1, FaceDenoise: 0.6},
 	"Flux.1":     {Model: "flux1-dev-fp8", Sampler: "euler", Steps: 20, CFG: 1, FaceDenoise: 0.5},
+	"Qwen-Image": {Model: "qwen_image_2.1-Q8_0", Sampler: "euler", Steps: 20, CFG: 6, FaceDenoise: 0.5},
 }
 
 const (

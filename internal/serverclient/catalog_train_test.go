@@ -33,7 +33,7 @@ func TestCatalog_TrainHasAllBases(t *testing.T) {
 	for _, b := range c.Train {
 		bases = append(bases, b.Base)
 	}
-	for _, want := range []string{"Z-Image", "Moss-Image", "SDXL", "Flux.2"} {
+	for _, want := range []string{"Z-Image", "Moss-Image", "SDXL", "Flux.2", "Qwen-Image"} {
 		assert.Contains(t, bases, want)
 	}
 	assert.NotContains(t, bases, "Chroma")
