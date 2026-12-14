@@ -1698,6 +1698,7 @@ export const ru = {
   "source.placeholder": "Подбери более естественные позы, расслабь руки…",
   "source.count": "Количество вариантов",
   "source.plan": "Подобрать позы",
+  "source.plan_hair": "Подобрать причёски",
   "source.variant": "Вариант {n}",
   "source.remove": "Удалить вариант",
   "source.editor": "Редактор и дополнительные LoRA",

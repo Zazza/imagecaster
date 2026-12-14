@@ -167,7 +167,7 @@ async function run() {
               <label class="form-label" for="source-count">{{ t('source.count') }}</label>
               <input id="source-count" v-model.number="count" type="number" :min="1" :max="MAX_VARIANTS" class="form-input" :disabled="locked || submitting" data-testid="source-count" />
             </div>
-            <button type="button" class="btn btn-secondary" :disabled="busy || locked || !image || !countValid" data-testid="source-plan" @click="plan">{{ planning ? t('stylist.planning') : t('source.plan') }}</button>
+            <button type="button" class="btn btn-secondary" :disabled="busy || locked || !image || !countValid" data-testid="source-plan" @click="plan">{{ planning ? t('stylist.planning') : t(hairOnly ? 'source.plan_hair' : 'source.plan') }}</button>
           </div>
         </div>
       </div>

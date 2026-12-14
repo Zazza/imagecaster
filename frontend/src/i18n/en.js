@@ -1726,6 +1726,7 @@ export const en = {
   "source.placeholder": "Suggest more natural poses with relaxed arms…",
   "source.count": "Number of variants",
   "source.plan": "Suggest poses",
+  "source.plan_hair": "Suggest hairstyles",
   "source.variant": "Variant {n}",
   "source.remove": "Remove variant",
   "source.editor": "Editor and optional LoRAs",
