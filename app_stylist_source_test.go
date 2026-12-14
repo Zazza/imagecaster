@@ -254,6 +254,10 @@ func (e *sourcePoseTestEngine) PrepareSourcePose(image, instruction string) (str
 	return "Both existing arms hang relaxed alongside the body.", nil
 }
 
+func (e *sourcePoseTestEngine) PrepareSourceHair(string, string) (string, error) {
+	return "Both existing arms hang relaxed alongside the body.", nil
+}
+
 func TestStylistSourcePosePreparationDispatch(t *testing.T) {
 	for _, scenario := range []string{"source pose", "missing strict capability", "manual edit"} {
 		t.Run(scenario, func(t *testing.T) {

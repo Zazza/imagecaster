@@ -158,6 +158,10 @@ type sourceIdentityEngine struct {
 func (e *sourceIdentityEngine) PrepareSourcePose(string, string) (string, error) {
 	return "Turn slightly right.", nil
 }
+
+func (e *sourceIdentityEngine) PrepareSourceHair(string, string) (string, error) {
+	return "Turn slightly right.", nil
+}
 func (e *sourceIdentityEngine) StylistReferenceEdit(image, prompt string, seed *int64, editor *generation.PostEditorParams) (*generation.GenerateImageResult, error) {
 	e.events = append(e.events, "pose")
 	return e.selectedStylistEngine.StylistReferenceEdit(image, prompt, seed, editor)
