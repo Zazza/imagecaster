@@ -19,8 +19,14 @@ const (
 
 const sourcePosePrepareSystem = "Translate the supplied pose-edit instruction into concise English, preserving every requested final position exactly. Use the photo only to disambiguate an unspecified side, never to override a requested change. Do not describe the original pose. Do not add instructions about unchanged limbs, clothing, hair, feet or surroundings. Do not restore a moved limb to its old position. Return only the translated edit instruction, with no explanation."
 
+const sourceHairPrepareSystem = "Translate the supplied hairstyle instruction into concise English. The edit must change ONLY the hair of the person in the photo: the requested haircut, length and styling must be applied to their current hair. Keep the face, identity, pose, clothing and background unchanged, and do not drop or weaken the requested hairstyle. Return only the translated instruction, with no explanation."
+
 func (s *Service) PrepareSourcePose(imageBase64, instruction string) (string, error) {
 	return s.prepareStylistEdit(imageBase64, instruction, sourcePosePrepareSystem)
+}
+
+func (s *Service) PrepareSourceHair(imageBase64, instruction string) (string, error) {
+	return s.prepareStylistEdit(imageBase64, instruction, sourceHairPrepareSystem)
 }
 
 func (s *Service) PrepareStylistEdit(imageBase64, instruction string) (string, error) {

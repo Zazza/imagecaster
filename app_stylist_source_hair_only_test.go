@@ -45,6 +45,8 @@ type srcHairTestEngine struct {
 	*editTestEngine
 	referenceImage, referenceInstruction string
 	referenceEditor                      *generation.PostEditorParams
+	hairImage, hairInstruction           string
+	hairCalls                            int
 }
 
 var _ stylistReferenceEditEngine = (*srcHairTestEngine)(nil)
@@ -52,6 +54,12 @@ var _ stylistReferenceEditEngine = (*srcHairTestEngine)(nil)
 func (e *srcHairTestEngine) PrepareSourcePose(image, instruction string) (string, error) {
 	e.prepareCalls++
 	e.prepareImage, e.prepareInstruction = image, instruction
+	return srcHairTestPrepared, nil
+}
+
+func (e *srcHairTestEngine) PrepareSourceHair(image, instruction string) (string, error) {
+	e.hairCalls++
+	e.hairImage, e.hairInstruction = image, instruction
 	return srcHairTestPrepared, nil
 }
 
@@ -241,4 +249,64 @@ func TestSourceVariantsHairOnlyJSONContract(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotContains(t, string(raw), "hair_only")
 	})
+}
+
+type srcHairPrepareSpyEngine struct {
+	*editTestEngine
+	poseCalls, hairCalls       int
+	poseImage, poseInstruction string
+	hairImage, hairInstruction string
+}
+
+func (e *srcHairPrepareSpyEngine) PrepareSourcePose(image, instruction string) (string, error) {
+	e.poseCalls++
+	e.poseImage, e.poseInstruction = image, instruction
+	return "POSE prepare keeps the arms as in the original.", nil
+}
+
+func (e *srcHairPrepareSpyEngine) PrepareSourceHair(image, instruction string) (string, error) {
+	e.hairCalls++
+	e.hairImage, e.hairInstruction = image, instruction
+	return "HAIR prepare changes only the hairstyle to a bob.", nil
+}
+
+func TestStylistEditHairOnlyPreparesWithTheHairPrompt(t *testing.T) {
+	base, sessions, p := editRunFixture()
+	eng := &srcHairPrepareSpyEngine{editTestEngine: base}
+	p.SourcePose, p.HairOnly = true, true
+	p.EditInstruction = "Каре с прямыми прядями по бокам."
+	res, err := runStylistEdit(eng, sessions, p, func() bool { return false })
+	require.NoError(t, err)
+	assert.Zero(t, eng.poseCalls, "hair-only must not use the pose prepare prompt")
+	assert.Equal(t, 1, eng.hairCalls)
+	assert.Equal(t, sessions.image, eng.hairImage)
+	assert.Equal(t, p.EditInstruction, eng.hairInstruction)
+	assert.Contains(t, res.Prompt, "HAIR prepare changes only the hairstyle to a bob.")
+	assert.NotContains(t, res.Prompt, "POSE prepare")
+	assert.Contains(t, res.Prompt, mcp.StylistHairOnlySuffix)
+}
+
+func TestStylistEditSourcePoseWithoutHairOnlyKeepsThePosePrompt(t *testing.T) {
+	base, sessions, p := editRunFixture()
+	eng := &srcHairPrepareSpyEngine{editTestEngine: base}
+	p.SourcePose = true
+	p.EditInstruction = "Обе руки свободно опущены."
+	res, err := runStylistEdit(eng, sessions, p, func() bool { return false })
+	require.NoError(t, err)
+	assert.Zero(t, eng.hairCalls, "a plain pose edit must not use the hair prepare prompt")
+	assert.Equal(t, 1, eng.poseCalls)
+	assert.Equal(t, sessions.image, eng.poseImage)
+	assert.Contains(t, res.Prompt, "POSE prepare keeps the arms as in the original.")
+	assert.NotContains(t, res.Prompt, "HAIR prepare")
+}
+
+func TestStylistEditHairOnlyWithoutPrepareCapabilityFails(t *testing.T) {
+	eng, sessions, p := editRunFixture()
+	p.SourcePose, p.HairOnly = true, true
+	res, err := runStylistEdit(eng, sessions, p, func() bool { return false })
+	require.Error(t, err)
+	assert.Nil(t, res)
+	assert.Contains(t, err.Error(), "подготовка поз исходного фото недоступна")
+	assert.Zero(t, eng.calls)
+	assert.Empty(t, sessions.savedImage)
 }

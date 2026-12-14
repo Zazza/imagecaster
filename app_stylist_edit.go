@@ -226,11 +226,15 @@ func runStylistEdit(eng stylistEditEngine, sessions mcp.AppSessionItems, p mcp.S
 	if p.SourcePose {
 		strict, ok := eng.(interface {
 			PrepareSourcePose(string, string) (string, error)
+			PrepareSourceHair(string, string) (string, error)
 		})
 		if !ok {
 			return nil, errors.New("подготовка поз исходного фото недоступна")
 		}
 		prepare = strict.PrepareSourcePose
+		if p.HairOnly {
+			prepare = strict.PrepareSourceHair
+		}
 	}
 	prepared, err := prepare(source, instruction)
 	if stopped() {
