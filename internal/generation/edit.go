@@ -7,6 +7,7 @@ import (
 	"math"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -88,13 +89,23 @@ func modulesForModel(model string) []string {
 	if config.IsFlux2Klein(model) {
 		return kleinModules
 	}
-	return catalogModules(model, false)
+	files := catalogModules(model, false)
+	if ModelBase(model) == "Qwen-Image" {
+		files = append(files, catalogModules(model, true)...)
+	}
+	return files
 }
 
 func withReference(spec sd.ModelSpec) sd.ModelSpec {
 	spec.KleinReference = true
 	if vision := catalogModules(spec.Checkpoint, true); len(vision) > 0 {
-		spec.Modules = append(append([]string{}, spec.Modules...), vision...)
+		modules := append([]string{}, spec.Modules...)
+		for _, mod := range vision {
+			if !slices.Contains(modules, mod) {
+				modules = append(modules, mod)
+			}
+		}
+		spec.Modules = modules
 	}
 	return spec
 }

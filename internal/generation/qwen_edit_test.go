@@ -31,15 +31,15 @@ func hasMMProj(mods []string) bool {
 	return false
 }
 
-func TestQwenModules_PlainGenerationWithoutVision(t *testing.T) {
+func TestQwenModules_PlainGenerationCarriesVision(t *testing.T) {
 	t.Parallel()
 	for _, model := range []string{qwenTestModel, qwenTestModel + ".gguf"} {
 		t.Run(model, func(t *testing.T) {
 			t.Parallel()
 			mods := modulesForModel(model)
 			require.NotEmpty(t, mods)
-			assert.False(t, hasMMProj(mods), "%v", mods)
-			assert.False(t, hasMMProj(modelSpec(model).Modules), "%v", modelSpec(model).Modules)
+			assert.True(t, hasMMProj(mods), "%v", mods)
+			assert.True(t, hasMMProj(modelSpec(model).Modules), "%v", modelSpec(model).Modules)
 		})
 	}
 }
@@ -47,14 +47,12 @@ func TestQwenModules_PlainGenerationWithoutVision(t *testing.T) {
 func TestQwenModules_ReferenceSpecCarriesVision(t *testing.T) {
 	t.Parallel()
 	plain := modelSpec(qwenTestModel)
+	require.Len(t, plain.Modules, 3)
+	assert.True(t, hasMMProj(plain.Modules), "%v", plain.Modules)
 	ref := withReference(plain)
 	assert.True(t, ref.KleinReference)
 	assert.Contains(t, ref.Modules, qwenTestVision)
-	for _, m := range plain.Modules {
-		assert.Contains(t, ref.Modules, m)
-	}
-	assert.Len(t, ref.Modules, len(plain.Modules)+1)
-	assert.False(t, hasMMProj(plain.Modules), "withReference must not mutate the plain spec")
+	assert.Equal(t, plain.Modules, ref.Modules, "vision module is already in the plain spec: no duplicate")
 }
 
 func TestKleinModules_ReferenceSpecUnchanged(t *testing.T) {
@@ -182,11 +180,11 @@ func TestQwenEffect_SizeAlignedAndVisionModule(t *testing.T) {
 	}
 }
 
-func TestQwenRemix_VisionOnlyWithReference(t *testing.T) {
+func TestQwenRemix_CarriesVisionWithoutReference(t *testing.T) {
 	t.Parallel()
 	req := runFromImageSize(t, qwenTestModel, 600, 800)
-	assert.Equal(t, req.Model.KleinReference, hasMMProj(req.Model.Modules),
-		"ref=%v modules=%v", req.Model.KleinReference, req.Model.Modules)
+	assert.False(t, req.Model.KleinReference)
+	assert.Contains(t, req.Model.Modules, qwenTestVision)
 }
 
 func TestLoadEditStyle_QwenFamily(t *testing.T) {

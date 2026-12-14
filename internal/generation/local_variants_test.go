@@ -3,7 +3,6 @@ package generation
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"sync"
 	"testing"
 
@@ -42,16 +41,13 @@ func TestLocalVariantModules_SameAsMainModel(t *testing.T) {
 
 func TestLocalVariantModules_QwenCatalogModules(t *testing.T) {
 	t.Parallel()
-	want := []string{}
-	for _, f := range catalogModuleFilenames(t, qwenTestModel) {
-		if !strings.Contains(f, "mmproj") {
-			want = append(want, f)
-		}
-	}
+	want := catalogModuleFilenames(t, qwenTestModel)
 	for _, file := range []string{"qwen_image_2.1-Q4_K.gguf", "qwen_image_2.1-Q6_K.gguf", "qwen_image_2.1-Q4_K"} {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()
-			assert.ElementsMatch(t, want, modulesForModel(file))
+			got := modulesForModel(file)
+			assert.ElementsMatch(t, want, got)
+			assert.True(t, hasMMProj(got), "%v", got)
 		})
 	}
 }
@@ -59,9 +55,10 @@ func TestLocalVariantModules_QwenCatalogModules(t *testing.T) {
 func TestLocalVariantSpec_QwenReferenceCarriesVision(t *testing.T) {
 	t.Parallel()
 	plain := modelSpec("qwen_image_2.1-Q4_K.gguf")
-	assert.False(t, hasMMProj(plain.Modules), "%v", plain.Modules)
+	assert.True(t, hasMMProj(plain.Modules), "%v", plain.Modules)
 	ref := withReference(plain)
 	assert.Contains(t, ref.Modules, qwenTestVision)
+	assert.Equal(t, plain.Modules, ref.Modules, "no duplicate vision module")
 	assert.Equal(t, "qwen_image_2.1-Q4_K.gguf", ref.Checkpoint)
 }
 

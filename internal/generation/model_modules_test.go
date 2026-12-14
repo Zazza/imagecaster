@@ -48,7 +48,7 @@ func TestModulesForModel_Flux3UsesCatalogModules(t *testing.T) {
 }
 
 func TestModulesForModel_CatalogModels(t *testing.T) {
-	for _, model := range []string{"anima-aesthetic-v1.1", "Krea-2-Turbo-Q4_K_M", "qwen_image_2.1-Q8_0"} {
+	for _, model := range []string{"anima-aesthetic-v1.1", "Krea-2-Turbo-Q4_K_M"} {
 		t.Run(model, func(t *testing.T) {
 			want := []string{}
 			for _, f := range catalogModuleFilenames(t, model) {
@@ -57,8 +57,28 @@ func TestModulesForModel_CatalogModels(t *testing.T) {
 				}
 			}
 			assert.ElementsMatch(t, want, modulesForModel(model))
+			assert.False(t, hasMMProj(modulesForModel(model)))
 		})
 	}
+}
+
+func TestModulesForModel_QwenTxt2ImgCarriesVision(t *testing.T) {
+	for _, model := range []string{"qwen_image_2.1-Q8_0", "qwen_image_2.1-Q8_0.gguf", "qwen_image_2.1-Q4_K.gguf"} {
+		t.Run(model, func(t *testing.T) {
+			assert.Equal(t, []string{
+				"Qwen3VL-8B-Instruct-Q4_K_M.gguf",
+				"qwen_image_2.1_vae_bf16.safetensors",
+				"mmproj-Qwen3VL-8B-Instruct-F16.gguf",
+			}, modulesForModel(model), "txt2img modules first, vision (mmproj) last")
+		})
+	}
+}
+
+func TestModulesForModel_MossKleinWithoutVision(t *testing.T) {
+	assert.Equal(t, mossModules, modulesForModel("moss_image_sft_bf16"))
+	assert.Equal(t, kleinModules, modulesForModel("flux-2-klein-4b"))
+	assert.False(t, hasMMProj(modulesForModel("moss_image_sft_bf16")))
+	assert.False(t, hasMMProj(modulesForModel("flux-2-klein-4b")))
 }
 
 func TestModulesForModel_SingleFileOrUnknown(t *testing.T) {
