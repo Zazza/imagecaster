@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 //go:embed catalog.json
@@ -96,8 +97,12 @@ type Catalog struct {
 }
 
 var parsedCatalog = sync.OnceValues(func() (*Catalog, error) {
+	return parseCatalog(catalogData)
+})
+
+func parseCatalog(data []byte) (*Catalog, error) {
 	var catalog Catalog
-	if err := json.Unmarshal(catalogData, &catalog); err != nil {
+	if err := json.Unmarshal(data, &catalog); err != nil {
 		return nil, fmt.Errorf("parse catalog: %w", err)
 	}
 	for i := range catalog.SDModels {
@@ -105,9 +110,25 @@ var parsedCatalog = sync.OnceValues(func() (*Catalog, error) {
 		catalog.SDModels[i].FastCache = fastCacheByBase[catalog.SDModels[i].Base]
 	}
 	return &catalog, nil
-})
+}
+
+var catalogOverride atomic.Value
+
+// OverrideCatalogForTest replaces the embedded catalog for the duration of a
+// test; the returned func restores the embedded one.
+func OverrideCatalogForTest(data []byte) (restore func()) {
+	catalogOverride.Store(data)
+	return func() { catalogOverride.Store([]byte(nil)) }
+}
 
 func LoadCatalog() (*Catalog, error) {
+	if data, ok := catalogOverride.Load().([]byte); ok && len(data) > 0 {
+		c, err := parseCatalog(data)
+		if err != nil {
+			return nil, err
+		}
+		return c.clone(), nil
+	}
 	c, err := parsedCatalog()
 	if err != nil {
 		return nil, err
