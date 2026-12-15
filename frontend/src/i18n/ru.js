@@ -1690,6 +1690,7 @@ export const ru = {
   "stylist.auto_look_disabled": "Образ подберёт стилист. Для ручных ограничений выберите смешанный режим. Ваши настройки сохранятся.",
   "welcome.blog_link": "Статьи и руководства по Imagecaster",
   "welcome.blog_description": "В блоге проекта — советы, примеры и разборы возможностей приложения.",
+  "welcome.news_article": "Подробный обзор изменений — в статье",
   "stylist.frame_count_mismatch": "Кадров в плане: {got}, запрошено: {want}. Пересоставьте план перед генерацией.",
   "source.new_shoot": "Новая съёмка",
   "source.mode": "Варианты моего фото",

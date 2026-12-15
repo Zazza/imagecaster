@@ -1,5 +1,25 @@
 export const RELEASE_NOTES = [
   {
+    version: '2.2.0',
+    article: 'https://samotoy.ru/articles/ai-photo-studio-2/',
+    ru: [
+      'Обучение LoRA на Qwen-Image 2.1: новая база на странице «Люди», кадры Стилиста и «Генерации» на ней. LoRA после обучения конвертируется сама — stable-diffusion.cpp применяет все тензоры.',
+      'Кнопка «Установить AI Toolkit» на странице «Люди»: обучение ставится из приложения — ai-toolkit, Python 3.12, torch с CUDA и зависимости (около 6 ГБ) без перезапуска сервера и правки конфигов.',
+      '«Только причёска» в «Вариантах по своему фото»: меняются только волосы — лицо, одежда и фон остаются. У причёсок свой промпт подготовки, поэтому пожелание не теряется при переводе.',
+      'Подмена лица без LoRA: человек может состоять только из набора фото лица и работать на любой поддерживаемой модели; галочка «Применять LoRA» отделяет LoRA человека от лица.',
+      'Moss в Постобработке: правка по инструкции, которая держит лицо, свет и обстановку исходного фото (нужен обновлённый Imagecaster Server и два файла из каталога).',
+      'Человек на «Генерации» запоминается вместе с галочками «Применять LoRA» и «Подменить лицо». Обучение — один режим: всегда полные 2000 шагов, новые фото добавляются в набор и «Переобучить».',
+    ],
+    en: [
+      'LoRA training on Qwen-Image 2.1: a new base on the People page, Stylist and Generate frames on it. A trained LoRA is converted automatically — stable-diffusion.cpp applies every tensor.',
+      'An «Install AI Toolkit» button on the People page: training installs from the app — ai-toolkit, Python 3.12, CUDA torch and dependencies (about 6 GB) without a server restart or config edits.',
+      '«Hair only» in the source-photo variants: only the hair changes — face, clothing and background stay. Hairstyles have a dedicated prepare prompt, so the wish no longer gets lost in translation.',
+      'Face swap without a LoRA: a person can be just a set of face photos and still work on every supported model; the «Apply LoRA» switch separates the person\'s LoRA from the face.',
+      'Moss in Post-Process: instruction edits that keep the face, light and setting of the source photo (needs the updated Imagecaster Server and two catalog files).',
+      'Generate remembers the chosen person together with «Apply LoRA» and «Swap face». Training has one mode: always full 2000 steps; new photos go into the set and «Retrain».',
+    ],
+  },
+  {
     version: '2.1.2',
     ru: [
       'Модели из каталога качаются с Hugging Face вместо Civitai: Civitai стал требовать вход для части моделей (riMix, HDR Photography), и загрузка обрывалась с «status 401». Файлы те же самые — контрольные суммы совпадают до байта.',

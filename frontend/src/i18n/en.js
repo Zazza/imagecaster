@@ -1718,6 +1718,7 @@ export const en = {
   "stylist.auto_look_disabled": "The stylist will choose the look. Select mixed mode to set manual constraints. Your settings will be kept.",
   "welcome.blog_link": "Imagecaster articles and guides",
   "welcome.blog_description": "Tips, examples and explanations of app features on the project blog.",
+  "welcome.news_article": "Read the full overview in the article",
   "stylist.frame_count_mismatch": "The plan has {got} frames, but {want} are requested. Rebuild the plan before generating.",
   "source.new_shoot": "New photoshoot",
   "source.mode": "Variants of my photo",

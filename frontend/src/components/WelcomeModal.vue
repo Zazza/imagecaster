@@ -18,7 +18,7 @@ watch(() => props.tab, (v) => { cur.value = v === 'news' ? 'news' : 'about' })
 const dontShow = ref(false)
 const latestVersion = RELEASE_NOTES[0]?.version || ''
 const newsSections = computed(() => RELEASE_NOTES
-  .map(n => ({ version: n.version, items: (n[locale.value] || n.ru) || [] }))
+  .map(n => ({ version: n.version, items: (n[locale.value] || n.ru) || [], link: n.article || '' }))
   .filter(s => s.items.length))
 
 const serverURL = ref('')
@@ -113,6 +113,7 @@ const openSettings = () => emit('settings', dontShow.value)
           <ul class="welcome-news">
             <li v-for="(item, i) in s.items" :key="i">{{ item }}</li>
           </ul>
+          <p v-if="s.link" class="welcome-news-article"><a :href="s.link" @click.prevent="BrowserOpenURL(s.link)">{{ t('welcome.news_article') }}</a></p>
         </section>
       </div>
 
@@ -136,6 +137,7 @@ const openSettings = () => emit('settings', dontShow.value)
 .welcome-lead { margin: 0 0 12px; line-height: 1.55; }
 .welcome-blog { display: flex; flex-direction: column; gap: 4px; }
 .welcome-blog span { color: var(--text-dim); font-size: var(--fs-md); }
+.welcome-news-article { margin-top: 10px; }
 .welcome-lead.dim { color: var(--text-dim); font-size: var(--fs-md); }
 .welcome-lead.ok { color: var(--success); }
 .welcome-lead.err { color: var(--danger); font-size: var(--fs-sm); }
